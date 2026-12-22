@@ -1,10 +1,10 @@
 package com.chotu.agent.tts
 
+import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
-import ai.onnxruntime.OnnxJavaType
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -20,7 +20,7 @@ import kotlin.math.min
 
 /**
  * Native Android ONNX Runtime streaming engine for KingNish/Chotu-TTS-v0.3 (0.97 MB INT8 ONNX).
- * Produces 24 kHz mono streaming audio with ~5-20ms TTFA on mobile CPUs.
+ * Uses USAGE_MEDIA AudioTrack so playback works reliably on Realme/Oppo/OnePlus/Vivo speakers.
  */
 class ChotuTtsEngine(private val context: Context) {
 
@@ -52,7 +52,7 @@ class ChotuTtsEngine(private val context: Context) {
 
         val opts = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(2)
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
         }
         session = env.createSession(modelFile.absolutePath, opts)
         g2p = EnglishG2p(context)
@@ -74,10 +74,10 @@ class ChotuTtsEngine(private val context: Context) {
         stop()
         ensureInitialized()
 
-        val sess = session ?: return
-        val converter = g2p ?: return
+        val sess = session ?: throw IllegalStateException("ONNX session not initialized")
+        val converter = g2p ?: throw IllegalStateException("G2P not initialized")
         val ids = converter.textToPhonemeIds(text)
-        if (ids.size <= 2) return
+        if (ids.size <= 2) throw IllegalArgumentException("No English phonemes for input")
 
         val voiceVec = loadVoice(voiceName)
         val minBuf = AudioTrack.getMinBufferSize(
@@ -88,7 +88,7 @@ class ChotuTtsEngine(private val context: Context) {
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -99,15 +99,19 @@ class ChotuTtsEngine(private val context: Context) {
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBuf, SAMPLE_RATE / 2))
+            .setBufferSizeInBytes(maxOf(minBuf * 2, SAMPLE_RATE))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+
+        if (track.state != AudioTrack.STATE_INITIALIZED) {
+            track.release()
+            throw IllegalStateException("AudioTrack failed to initialize (state=${track.state})")
+        }
 
         currentTrack = track
         isSpeaking.set(true)
         track.play()
 
-        // Initialize recurrent ONNX states to zeros
         val states = LinkedHashMap<String, OnnxTensor>()
         try {
             for ((name, nodeInfo) in sess.inputInfo) {
@@ -128,6 +132,7 @@ class ChotuTtsEngine(private val context: Context) {
 
             val voiceTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(voiceVec), longArrayOf(1, VOICE_DIM.toLong()))
             val outputNames = sess.outputNames.toList()
+            var totalSamplesWritten = 0
 
             try {
                 var pos = 0
@@ -169,10 +174,10 @@ class ChotuTtsEngine(private val context: Context) {
                             pcm[i * 2] = (s.toInt() and 0xFF).toByte()
                             pcm[i * 2 + 1] = ((s.toInt() shr 8) and 0xFF).toByte()
                         }
-                        track.write(pcm, 0, pcm.size)
+                        track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                        totalSamplesWritten += sampleCount
                     }
 
-                    // Update recurrent state tensors for next streaming chunk
                     val nextStates = LinkedHashMap<String, OnnxTensor>()
                     for (stateKey in states.keys) {
                         val outName = "new_$stateKey"
@@ -206,11 +211,17 @@ class ChotuTtsEngine(private val context: Context) {
                     pos += commit
                     chunk += CHUNK_GROWTH
                 }
+
+                // Allow final buffered audio to drain cleanly before stopping track
+                if (isSpeaking.get() && totalSamplesWritten > 0) {
+                    Thread.sleep(250L)
+                }
             } finally {
                 voiceTensor.close()
             }
-        } catch (e: Exception) {
-            Log.e("ChotuTtsEngine", "ONNX synthesis failed", e)
+        } catch (t: Throwable) {
+            Log.e("ChotuTtsEngine", "ONNX synthesis failed", t)
+            throw t
         } finally {
             for (t in states.values) {
                 try { t.close() } catch (_: Exception) {}

@@ -1,3 +1,8 @@
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+-keep class org.vosk.** { *; }
+-dontwarn org.vosk.**
+-keep class com.sun.jna.** { *; }
+-dontwarn com.sun.jna.**
 -keep class com.chotu.agent.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

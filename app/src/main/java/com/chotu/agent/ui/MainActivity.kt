@@ -19,14 +19,18 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
+import com.chotu.agent.agent.AgentAction
 import com.chotu.agent.agent.AgentExecutor
 import com.chotu.agent.agent.ChotuAccessibilityService
 import com.chotu.agent.agent.ChotuAgentBrain
 import com.chotu.agent.data.PrefsManager
 import com.chotu.agent.overlay.AssistantOverlayService
 import com.chotu.agent.stt.OfflineSpeechManager
+import com.chotu.agent.stt.VoskModelManager
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -47,7 +51,7 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         val micGranted = results[Manifest.permission.RECORD_AUDIO] == true
-        appendLog("System", if (micGranted) "Permissions granted ✓" else "Mic permission is required for voice.")
+        appendLog("System", if (micGranted) "Mic & Contacts permissions granted ✓" else "Mic permission is required for voice.")
         refreshStatusBadges()
     }
 
@@ -77,6 +81,21 @@ class MainActivity : AppCompatActivity() {
 
         updateVoiceLabel()
         updateLangLabel()
+
+        // Pre-unpack offline Vosk Indian English model in background
+        lifecycleScope.launch {
+            val model = VoskModelManager.getModel(this@MainActivity, prefs.speechLang)
+            if (model != null) {
+                appendLog("Offline STT", "Vosk Indian English voice model ready ✓ (100% offline)")
+            }
+        }
+
+        // Automatically ask for Mic + Contacts on first launch if not granted
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestCorePermissions()
+        }
 
         speechManager = OfflineSpeechManager(
             context = this,
@@ -146,17 +165,31 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnTestChotuTts).setOnClickListener {
             val sample = "Hello! I am Chotu TTS version zero point three, running completely offline on your Android phone."
-            appendLog("Chotu-TTS", "Speaking with ${prefs.selectedVoice}...")
-            (application as ChotuApplication).ttsManager.speak(sample, prefs.selectedVoice, false)
+            appendLog("Chotu-TTS", "Synthesizing with ${prefs.selectedVoice}...")
+            (application as ChotuApplication).ttsManager.speak(
+                text = sample,
+                voiceName = prefs.selectedVoice,
+                preferHindi = false
+            ) { statusMsg ->
+                runOnUiThread { appendLog("Audio", statusMsg) }
+            }
         }
 
+        // Tap cycles Vosk Offline <-> System Speech; Long-tap cycles language
         btnMainLang.setOnClickListener {
+            prefs.useSystemSpeech = !prefs.useSystemSpeech
+            updateLangLabel()
+            val mode = if (prefs.useSystemSpeech) "System/Google Speech" else "100% Offline Vosk"
+            appendLog("STT", "Switched to $mode")
+        }
+        btnMainLang.setOnLongClickListener {
             prefs.speechLang = when (prefs.speechLang) {
                 "en-IN" -> "hi-IN"
                 "hi-IN" -> "en-US"
                 else -> "en-IN"
             }
             updateLangLabel()
+            true
         }
 
         findViewById<Button>(R.id.btnSendText).setOnClickListener {
@@ -186,7 +219,9 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val sm = speechManager ?: return@setOnClickListener
-            if (sm.isListening) sm.stopListening() else sm.startListening(prefs.speechLang)
+            if (sm.isListening) sm.stopListening() else {
+                sm.startListening(prefs.speechLang, useSystemEngine = prefs.useSystemSpeech)
+            }
         }
 
         findViewById<Button>(R.id.chipWa).setOnClickListener {
@@ -209,7 +244,9 @@ class MainActivity : AppCompatActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED
             ) {
-                btnMainMic.postDelayed({ speechManager?.startListening(prefs.speechLang) }, 250)
+                btnMainMic.postDelayed({
+                    speechManager?.startListening(prefs.speechLang, useSystemEngine = prefs.useSystemSpeech)
+                }, 250)
             }
         }
     }
@@ -229,7 +266,7 @@ class MainActivity : AppCompatActivity() {
         appendLog("You", raw)
         val result = ChotuAgentBrain.process(raw)
         val execDetails = executor.execute(result.action, prefs.whatsappAutoSend)
-        val speechResponse = if (execDetails != null && (result.action is com.chotu.agent.agent.AgentAction.CheckBattery || result.action is com.chotu.agent.agent.AgentAction.ScreenAction)) {
+        val speechResponse = if (execDetails != null && (result.action is AgentAction.CheckBattery || result.action is AgentAction.ScreenAction)) {
             execDetails
         } else {
             result.replyText
@@ -237,7 +274,11 @@ class MainActivity : AppCompatActivity() {
         val display = if (execDetails != null && execDetails != speechResponse) "$speechResponse ($execDetails)" else speechResponse
         appendLog("Chotu", display)
         if (prefs.autoSpeakReplies) {
-            (application as ChotuApplication).ttsManager.speak(speechResponse, prefs.selectedVoice, result.replyIsHindi)
+            (application as ChotuApplication).ttsManager.speak(
+                text = speechResponse,
+                voiceName = prefs.selectedVoice,
+                preferHindi = result.replyIsHindi
+            )
         }
     }
 
@@ -263,12 +304,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateLangLabel() {
-        val short = when (prefs.speechLang) {
-            "hi-IN" -> "हिन्दी"
-            "en-US" -> "EN-US"
-            else -> "EN-IN"
+        val engine = if (prefs.useSystemSpeech) "Sys" else "Vosk"
+        val shortLang = when (prefs.speechLang) {
+            "hi-IN" -> "HI"
+            "en-US" -> "US"
+            else -> "IN"
         }
-        btnMainLang.text = "STT: $short"
+        btnMainLang.text = "STT: $engine/$shortLang"
     }
 
     override fun onDestroy() {

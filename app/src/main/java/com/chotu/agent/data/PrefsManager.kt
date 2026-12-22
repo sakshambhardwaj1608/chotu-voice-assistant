@@ -15,6 +15,10 @@ class PrefsManager(context: Context) {
         get() = prefs.getString("speech_lang", "en-IN") ?: "en-IN"
         set(value) = prefs.edit().putString("speech_lang", value).apply()
 
+    var useSystemSpeech: Boolean
+        get() = prefs.getBoolean("use_system_speech", false)
+        set(value) = prefs.edit().putBoolean("use_system_speech", value).apply()
+
     var whatsappAutoSend: Boolean
         get() = prefs.getBoolean("whatsapp_auto_send", true)
         set(value) = prefs.edit().putBoolean("whatsapp_auto_send", value).apply()

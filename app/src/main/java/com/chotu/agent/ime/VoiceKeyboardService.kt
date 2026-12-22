@@ -1,6 +1,9 @@
 package com.chotu.agent.ime
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
@@ -13,12 +16,14 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
 import com.chotu.agent.agent.AgentExecutor
 import com.chotu.agent.agent.ChotuAgentBrain
 import com.chotu.agent.data.PrefsManager
 import com.chotu.agent.stt.OfflineSpeechManager
+import com.chotu.agent.ui.MainActivity
 
 class VoiceKeyboardService : InputMethodService() {
 
@@ -88,12 +93,29 @@ class VoiceKeyboardService : InputMethodService() {
             }
         )
 
+        tvTranscript?.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }
+        }
+
         btnMic?.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                tvTranscript?.setTextColor(Color.parseColor("#F59E0B"))
+                tvTranscript?.text = "⚠ Mic permission needed! Tap here to open Chotu AI and Allow."
+                return@setOnClickListener
+            }
             val sm = speechManager ?: return@setOnClickListener
             if (sm.isListening) sm.stopListening() else {
                 tvTranscript?.setTextColor(Color.parseColor("#00D4FF"))
-                tvTranscript?.text = if (isAgentMode) "Listening for command..." else "Listening..."
-                sm.startListening(currentLang)
+                tvTranscript?.text = if (isAgentMode) "Listening for command..." else "Listening offline..."
+                sm.startListening(currentLang, useSystemEngine = prefs.useSystemSpeech)
             }
         }
 
@@ -131,15 +153,9 @@ class VoiceKeyboardService : InputMethodService() {
             }
         }
 
-        view.findViewById<Button>(R.id.btnQuickReply1).setOnClickListener {
-            commitSnippet("Haan, aa raha hoon")
-        }
-        view.findViewById<Button>(R.id.btnQuickReply2).setOnClickListener {
-            commitSnippet("Call you in 5 min")
-        }
-        view.findViewById<Button>(R.id.btnQuickReply3).setOnClickListener {
-            commitSnippet("Ok 👍")
-        }
+        view.findViewById<Button>(R.id.btnQuickReply1).setOnClickListener { commitSnippet("Haan, aa raha hoon") }
+        view.findViewById<Button>(R.id.btnQuickReply2).setOnClickListener { commitSnippet("Call you in 5 min") }
+        view.findViewById<Button>(R.id.btnQuickReply3).setOnClickListener { commitSnippet("Ok 👍") }
 
         view.findViewById<Button>(R.id.btnSwitchIme).setOnClickListener {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager

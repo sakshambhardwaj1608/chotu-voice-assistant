@@ -12,22 +12,20 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.chotu.agent.R
-import com.chotu.agent.data.PrefsManager
+import com.chotu.agent.stt.VoskModelManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipInputStream
 
 class ModelManagerActivity : AppCompatActivity() {
-
-    private lateinit var prefs: PrefsManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_model_manager)
-        prefs = PrefsManager(this)
 
         val tvRam = findViewById<TextView>(R.id.tvDeviceRamInfo)
         val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
@@ -37,51 +35,15 @@ class ModelManagerActivity : AppCompatActivity() {
         val availGb = memInfo.availMem / (1024.0 * 1024.0 * 1024.0)
         tvRam.text = String.format("Device RAM: %.1f GB total (%.1f GB free)", totalGb, availGb)
 
-        val modelsDir = File(filesDir, "models").apply { mkdirs() }
-        val whisperFile = File(modelsDir, "whisper-tiny-encoder.int8.onnx")
-        val gemmaFile = File(modelsDir, "functiongemma-270m-q4.gguf")
+        val btnHindi = findViewById<Button>(R.id.btnDownloadWhisper)
+        val pbHindi = findViewById<ProgressBar>(R.id.pbWhisper)
 
-        val btnWhisper = findViewById<Button>(R.id.btnDownloadWhisper)
-        val pbWhisper = findViewById<ProgressBar>(R.id.pbWhisper)
-        val btnGemma = findViewById<Button>(R.id.btnDownloadGemma)
-        val pbGemma = findViewById<ProgressBar>(R.id.pbGemma)
-
-        if (whisperFile.exists() && whisperFile.length() > 1_000_000) {
-            btnWhisper.text = "Whisper Tiny Downloaded ✓ (${whisperFile.length() / (1024 * 1024)} MB)"
-        }
-        if (gemmaFile.exists() && gemmaFile.length() > 10_000_000) {
-            btnGemma.text = "FunctionGemma Downloaded ✓ (${gemmaFile.length() / (1024 * 1024)} MB)"
+        if (VoskModelManager.isHindiDownloaded(this)) {
+            btnHindi.text = "Offline Hindi STT Active ✓"
         }
 
-        btnWhisper.setOnClickListener {
-            downloadModel(
-                url = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-encoder.int8.onnx",
-                dest = whisperFile,
-                progressBar = pbWhisper,
-                button = btnWhisper,
-                doneLabel = "Whisper Tiny Downloaded ✓"
-            ) {
-                prefs.whisperModelDownloaded = true
-            }
-        }
-
-        btnGemma.setOnClickListener {
-            if (totalGb < 3.5) {
-                Toast.makeText(
-                    this,
-                    "Notice: Your phone has <3.5 GB RAM. Built-in Chotu Intent Brain is recommended for best speed!",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-            downloadModel(
-                url = "https://huggingface.co/unsloth/functiongemma-270m-it-GGUF/resolve/main/functiongemma-270m-it-Q4_K_M.gguf",
-                dest = gemmaFile,
-                progressBar = pbGemma,
-                button = btnGemma,
-                doneLabel = "FunctionGemma Downloaded ✓"
-            ) {
-                prefs.llmModelDownloaded = true
-            }
+        btnHindi.setOnClickListener {
+            downloadAndUnzipVoskHindi(btnHindi, pbHindi)
         }
 
         findViewById<Button>(R.id.btnOpenAndroidOfflinePacks).setOnClickListener {
@@ -93,14 +55,7 @@ class ModelManagerActivity : AppCompatActivity() {
         }
     }
 
-    private fun downloadModel(
-        url: String,
-        dest: File,
-        progressBar: ProgressBar,
-        button: Button,
-        doneLabel: String,
-        onSuccess: () -> Unit
-    ) {
+    private fun downloadAndUnzipVoskHindi(button: Button, progressBar: ProgressBar) {
         button.isEnabled = false
         progressBar.visibility = View.VISIBLE
         progressBar.isIndeterminate = false
@@ -109,8 +64,9 @@ class ModelManagerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
-                    val tmp = File(dest.parentFile, "${dest.name}.part")
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    val zipFile = File(cacheDir, "vosk-hi.zip")
+                    val conn = (URL("https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip")
+                        .openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = true
                         connectTimeout = 15_000
                         readTimeout = 30_000
@@ -121,7 +77,7 @@ class ModelManagerActivity : AppCompatActivity() {
                     }
                     val total = conn.contentLengthLong
                     conn.inputStream.use { input ->
-                        tmp.outputStream().use { out ->
+                        zipFile.outputStream().use { out ->
                             val buf = ByteArray(16 * 1024)
                             var downloaded = 0L
                             var read = input.read(buf)
@@ -139,7 +95,35 @@ class ModelManagerActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    tmp.renameTo(dest)
+
+                    withContext(Dispatchers.Main) {
+                        progressBar.isIndeterminate = true
+                        button.text = "Extracting Hindi model..."
+                    }
+
+                    val targetDir = File(filesDir, "vosk_models/hi")
+                    targetDir.deleteRecursively()
+                    targetDir.mkdirs()
+
+                    ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            val name = entry.name.substringAfter("/", entry.name)
+                            if (name.isNotEmpty()) {
+                                val outFile = File(targetDir, name)
+                                if (entry.isDirectory) {
+                                    outFile.mkdirs()
+                                } else {
+                                    outFile.parentFile?.mkdirs()
+                                    outFile.outputStream().use { out -> zis.copyTo(out) }
+                                }
+                            }
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                        }
+                    }
+                    zipFile.delete()
+                    File(targetDir, ".ready").writeText("ok")
                     Result.success(Unit)
                 } catch (e: Exception) {
                     Result.failure(e)
@@ -148,15 +132,14 @@ class ModelManagerActivity : AppCompatActivity() {
 
             progressBar.visibility = View.GONE
             if (result.isSuccess) {
-                onSuccess()
-                button.text = "$doneLabel (${dest.length() / (1024 * 1024)} MB)"
-                Toast.makeText(this@ModelManagerActivity, "$doneLabel!", Toast.LENGTH_SHORT).show()
+                button.text = "Offline Hindi STT Active ✓"
+                Toast.makeText(this@ModelManagerActivity, "Offline Hindi STT ready!", Toast.LENGTH_SHORT).show()
             } else {
                 button.isEnabled = true
-                button.text = "Retry Download"
+                button.text = "Retry Hindi Download"
                 Toast.makeText(
                     this@ModelManagerActivity,
-                    "Download failed: ${result.exceptionOrNull()?.message}",
+                    "Failed: ${result.exceptionOrNull()?.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }

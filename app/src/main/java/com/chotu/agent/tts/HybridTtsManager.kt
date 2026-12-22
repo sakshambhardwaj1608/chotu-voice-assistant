@@ -11,14 +11,15 @@ import java.util.Locale
 
 /**
  * Hybrid TTS Manager:
- * - Uses Chotu-TTS v0.3 (0.97 MB ONNX) for ultra-fast offline English voice replies
- * - Automatically falls back to Android System TTS (hi-IN) for Devanagari / Hindi replies
+ * - Uses Chotu-TTS v0.3 (0.97 MB ONNX) for fast offline English voice replies
+ * - Automatically falls back to Android System TTS for Hindi OR if ONNX encounters any error
  */
 class HybridTtsManager(private val context: Context) {
 
     private val chotuTts = ChotuTtsEngine(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var androidTts: TextToSpeech? = null
+    @Volatile
     private var androidTtsReady = false
 
     init {
@@ -28,39 +29,54 @@ class HybridTtsManager(private val context: Context) {
                 androidTtsReady = true
             }
         }
-        // Pre-warm Chotu-TTS model & G2P dictionary in background
         scope.launch {
             try {
                 chotuTts.ensureInitialized()
-            } catch (e: Exception) {
-                Log.w("HybridTtsManager", "Pre-warm failed", e)
+            } catch (t: Throwable) {
+                Log.w("HybridTtsManager", "Chotu-TTS pre-warm warning", t)
             }
         }
     }
 
-    fun speak(text: String, voiceName: String = "af_heart", preferHindi: Boolean = false) {
+    fun speak(
+        text: String,
+        voiceName: String = "af_heart",
+        preferHindi: Boolean = false,
+        onStatus: ((String) -> Unit)? = null
+    ) {
         if (text.isBlank()) return
         val hasDevanagari = text.any { it in '\u0900'..'\u097F' }
 
         if (preferHindi || hasDevanagari) {
             chotuTts.stop()
-            if (androidTtsReady) {
-                androidTts?.language = Locale("hi", "IN")
-                androidTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "chotu_hi")
-            }
+            speakWithSystemTts(text, Locale("hi", "IN"), onStatus, "System TTS (Hindi)")
             return
         }
 
         scope.launch {
             try {
                 chotuTts.speakBlocking(text, voiceName)
-            } catch (e: Exception) {
-                Log.e("HybridTtsManager", "Chotu-TTS fallback to system TTS", e)
-                if (androidTtsReady) {
-                    androidTts?.language = Locale.US
-                    androidTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "chotu_en")
-                }
+                onStatus?.invoke("Chotu-TTS v0.3 ($voiceName)")
+            } catch (t: Throwable) {
+                Log.e("HybridTtsManager", "Chotu-TTS failed, falling back to Android TTS", t)
+                speakWithSystemTts(text, Locale.US, onStatus, "System TTS fallback (${t.javaClass.simpleName})")
             }
+        }
+    }
+
+    private fun speakWithSystemTts(
+        text: String,
+        locale: Locale,
+        onStatus: ((String) -> Unit)?,
+        label: String
+    ) {
+        val tts = androidTts
+        if (tts != null && androidTtsReady) {
+            tts.language = locale
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "chotu_sys")
+            onStatus?.invoke(label)
+        } else {
+            onStatus?.invoke("TTS initializing, try again in 1 second")
         }
     }
 
