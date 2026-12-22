@@ -13,7 +13,9 @@ Lightweight, fast offline-first Android AI Assistant + Wispr-Flow-style Voice Ke
 - **Floating Quick-Assist Bubble** & **Modular 1-Tap Model Manager** (optional Whisper Tiny ONNX & FunctionGemma 270M downloads).
 
 ## Quick Setup on Android
-1. Install `app-arm64-v8a-debug.apk` (recommended for modern Android phones) or `app-universal-debug.apk` from Releases.
+1. Download directly on your Android phone:
+   - **[chotu-ai-arm64.apk (26 MB)](https://github.com/sakshambhardwaj1608/chotu-voice-assistant/raw/main/apk/chotu-ai-arm64.apk)** *(Recommended for modern Android phones)*
+   - **[chotu-ai-armv7.apk (21 MB)](https://github.com/sakshambhardwaj1608/chotu-voice-assistant/raw/main/apk/chotu-ai-armv7.apk)** *(For older 32-bit Android phones)*
 2. Open **Chotu AI** -> tap **1. Permissions** (Mic, Contacts, Phone).
 3. Tap **2. Voice Keyboard** -> enable **Chotu Voice Keyboard (Wispr Flow)**.
 4. Tap **3. WhatsApp Agent** -> enable **Chotu AI WhatsApp & Agent** under Accessibility Settings.
