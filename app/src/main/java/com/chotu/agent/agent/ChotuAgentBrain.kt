@@ -13,8 +13,16 @@ sealed class AgentAction {
     data class MapsNavigate(val destination: String) : AgentAction()
     data class OpenUrl(val url: String) : AgentAction()
     data class MakeCall(val contactName: String) : AgentAction()
-    data class SetAlarm(val hour: Int, val minute: Int, val label: String = "Chotu Alarm") : AgentAction()
-    data class SetTimer(val seconds: Int, val label: String = "Chotu Timer") : AgentAction()
+    data class SetAlarm(val hour: Int, val minute: Int, val label: String = "Nova Alarm") : AgentAction()
+    data class SetTimer(val seconds: Int, val label: String = "Nova Timer") : AgentAction()
+    data class ScheduleTask(
+        val commandText: String,
+        val delaySeconds: Long? = null,
+        val exactHour: Int? = null,
+        val exactMinute: Int? = null,
+        val repeatDaily: Boolean = false
+    ) : AgentAction()
+    object ListScheduledTasks : AgentAction()
     data class ToggleFlashlight(val enable: Boolean) : AgentAction()
     data class AdjustVolume(val direction: String) : AgentAction()
     data class MediaControl(val command: String) : AgentAction()
@@ -34,9 +42,10 @@ data class AgentResult(
 )
 
 /**
- * Bilingual (English + Hindi + Hinglish) Agent Brain with Speech-to-Text Phonetic Normalizer.
- * Handles wake prefixes ("hey chotu ..."), STT splits ("flash light", "what's up", "you tube"),
- * and natural Hindi/Hinglish/English commands.
+ * Nova AI Bilingual Agent Brain with:
+ * - Multi-step Agentic Chaining ("open flashlight and open WhatsApp")
+ * - Task Scheduling ("remind me in 10 minutes...", "5 minute baad Manu ko message bhej...")
+ * - STT Phonetic Normalizer & Wake-word stripping ("hello nova", "okay nova", "nova")
  */
 object ChotuAgentBrain {
 
@@ -44,13 +53,11 @@ object ChotuAgentBrain {
 
     fun normalizeSpeechTranscript(raw: String): String {
         var s = raw.trim()
-        // Strip wake-word prefixes if spoken in one breath
         s = s.replace(
-            Regex("""^(?:hey\s+chotu|ok\s+chotu|hello\s+chotu|hi\s+chotu|hey\s+chhotu|chotu|hey\s+jarvis|jarvis)[,:\s]+""", RegexOption.IGNORE_CASE),
+            Regex("""^(?:hello\s+nova|okay\s+nova|ok\s+nova|hey\s+nova|nova|hey\s+chotu|ok\s+chotu|chotu)[,:\s]+""", RegexOption.IGNORE_CASE),
             ""
         ).trim()
 
-        // Fix common Indian-English / Vosk STT splits & mishearings
         val fixes = listOf(
             Regex("""\bflash\s+light\b""", RegexOption.IGNORE_CASE) to "flashlight",
             Regex("""\btorch\s+light\b""", RegexOption.IGNORE_CASE) to "torch",
@@ -68,19 +75,56 @@ object ChotuAgentBrain {
         return s.trim()
     }
 
+    /**
+     * Multi-step agentic planner: splits chained commands ("... and ...", "... aur ...", "... then ...")
+     * only when both parts resolve to concrete actions.
+     */
+    fun processPlan(rawInput: String): List<AgentResult> {
+        val normalized = normalizeSpeechTranscript(rawInput)
+        val splitters = listOf(" and then ", " aur phir ", " then ", " phir ", " and ", " aur ")
+        for (sep in splitters) {
+            val idx = normalized.indexOf(sep, ignoreCase = true)
+            if (idx > 3 && idx + sep.length < normalized.length - 3) {
+                val left = normalized.substring(0, idx).trim()
+                val right = normalized.substring(idx + sep.length).trim()
+                val r1 = process(left)
+                val r2 = process(right)
+                if (r1.action !is AgentAction.SpeakReply && r2.action !is AgentAction.SpeakReply) {
+                    return listOf(r1, r2)
+                }
+            }
+        }
+        return listOf(process(normalized))
+    }
+
     fun process(rawInput: String): AgentResult {
         val text = normalizeSpeechTranscript(rawInput)
         if (text.isEmpty()) {
             return AgentResult(
-                action = AgentAction.SpeakReply("Yes, I am listening. How can I help?"),
-                replyText = "Yes, I am listening. How can I help?"
+                action = AgentAction.SpeakReply("Yes, I am Nova. How can I help?"),
+                replyText = "Yes, I am Nova. How can I help?"
             )
         }
 
         val lower = text.lowercase(Locale.ROOT)
         val hasDevanagari = devanagariRegex.containsMatchIn(text)
 
-        // 1. Flashlight / Torch (handles "open flashlight", "flashlight on", "torch jalao", "band karo")
+        // 0. List / Schedule Tasks (Agentic Scheduler)
+        if (lower.contains("scheduled task") || lower.contains("show tasks") || lower.contains("my reminders") || lower.contains("tasks dikhao")) {
+            return AgentResult(AgentAction.ListScheduledTasks, "Checking your scheduled tasks.")
+        }
+        parseScheduleTask(text, lower)?.let { scheduled ->
+            val whenDesc = when {
+                scheduled.delaySeconds != null && scheduled.delaySeconds >= 60 -> "${scheduled.delaySeconds / 60} minutes"
+                scheduled.delaySeconds != null -> "${scheduled.delaySeconds} seconds"
+                scheduled.exactHour != null -> String.format(Locale.US, "%02d:%02d", scheduled.exactHour, scheduled.exactMinute ?: 0)
+                else -> "1 minute"
+            }
+            val repeatTag = if (scheduled.repeatDaily) " daily" else ""
+            return AgentResult(scheduled, "Scheduled$repeatTag for $whenDesc: ${scheduled.commandText}")
+        }
+
+        // 1. Flashlight / Torch
         if (lower.contains("flashlight") || lower.contains("torch") || lower.contains("टॉर्च") || lower.contains("फ्लैशलाइट") || lower.contains("फ्लैश")) {
             val turnOff = lower.contains("off") || lower.contains("band") || lower.contains("बंद") || lower.contains("close") || lower.contains("stop")
             val enable = !turnOff
@@ -202,7 +246,7 @@ object ChotuAgentBrain {
             return AgentResult(AgentAction.OpenSettings("settings"), "Opening settings.")
         }
 
-        // 15. Open App (also handles bare app names like "whatsapp", "youtube", "instagram", "chrome")
+        // 15. Open App
         parseOpenApp(text, lower)?.let { appName ->
             val reply = if (hasDevanagari) "$appName खोल रहा हूँ।" else "Opening $appName."
             return AgentResult(AgentAction.OpenApp(appName), reply, replyIsHindi = hasDevanagari)
@@ -226,20 +270,72 @@ object ChotuAgentBrain {
             return AgentResult(AgentAction.SpeakReply("Today is $today."), "Today is $today.")
         }
         if (lower.contains("who are you") || lower.contains("tum kaun") || lower.contains("तुम कौन") || lower.contains("naam kya")) {
-            val reply = "I am Chotu, your fast offline Android AI agent powered by Chotu TTS."
+            val reply = "I am Nova, your fast offline Android AI agent powered by Chotu TTS."
             return AgentResult(AgentAction.SpeakReply(reply), reply)
         }
         if (lower.contains("hello") || lower.contains("hi ") || lower == "hi" || lower.contains("namaste") || lower.contains("नमस्ते")) {
-            val reply = "Hello! I am Chotu. Ask me to open apps, toggle flashlight, message on WhatsApp, or search the web."
+            val reply = "Hello! I am Nova. Ask me to open apps, toggle flashlight, schedule tasks, or send WhatsApp messages."
             return AgentResult(AgentAction.SpeakReply(reply), reply)
         }
 
         val fallback = if (hasDevanagari) {
-            "मैंने सुना: $text। आप बोल सकते हैं: व्हाट्सएप खोलो, फ्लैशलाइट ऑन करो, या यूट्यूब चलाओ।"
+            "मैंने सुना: $text।"
         } else {
-            "I heard: $text. Say open WhatsApp, open flashlight, play on YouTube, or search Google."
+            "I heard: $text."
         }
         return AgentResult(AgentAction.SpeakReply(fallback, isHindi = hasDevanagari), fallback, replyIsHindi = hasDevanagari)
+    }
+
+    private fun parseScheduleTask(text: String, lower: String): AgentAction.ScheduleTask? {
+        val hasRemindOrSchedule = lower.contains("remind") || lower.contains("schedule") ||
+            lower.contains("yaad dila") || lower.contains("baad") || lower.contains("रोज़") ||
+            lower.contains("roz") || lower.contains("daily") || lower.contains("every day")
+        if (!hasRemindOrSchedule) return null
+
+        val repeatDaily = lower.contains("roz") || lower.contains("daily") || lower.contains("every day") || lower.contains("रोज")
+
+        // Relative delay: "in 10 minutes", "10 minute baad", "30 seconds baad"
+        val relEn = Regex("""(?:remind\s+me\s+)?in\s+(\d+)\s*(min|minute|minutes|sec|second|seconds|hour|hours)\s+(?:to\s+)?(.+)""", RegexOption.IGNORE_CASE)
+        relEn.find(text)?.let { m ->
+            val n = m.groupValues[1].toLongOrNull() ?: 1L
+            val unit = m.groupValues[2].lowercase()
+            val sec = when {
+                unit.startsWith("hour") -> n * 3600L
+                unit.startsWith("min") -> n * 60L
+                else -> n
+            }
+            val cmd = m.groupValues[3].trim()
+            if (cmd.isNotEmpty()) return AgentAction.ScheduleTask(cmd, delaySeconds = sec, repeatDaily = repeatDaily)
+        }
+
+        val relHi = Regex("""(\d+)\s*(min|minute|minutes|sec|second|seconds|मिनट|सेकंड)\s*(?:baad|बाद)\s*(?:yaad\s+dilana\s+(?:ki\s+)?)?(.+)""", RegexOption.IGNORE_CASE)
+        relHi.find(text)?.let { m ->
+            val n = m.groupValues[1].toLongOrNull() ?: 1L
+            val unit = m.groupValues[2].lowercase()
+            val sec = if (unit.startsWith("sec") || unit.startsWith("सेक")) n else n * 60L
+            val cmd = m.groupValues[3].replace(Regex("""^(yaad dilana|yaad dila dena|ki)\s+""", RegexOption.IGNORE_CASE), "").trim()
+            if (cmd.isNotEmpty()) return AgentAction.ScheduleTask(cmd, delaySeconds = sec, repeatDaily = repeatDaily)
+        }
+
+        // Clock time: "at 8 am remind me...", "subah 8 baje ..."
+        val atTime = Regex("""(?:at|baje|बजे)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|yaad\s+dilana|remind\s+me\s+to)?\s*(.+)""", RegexOption.IGNORE_CASE)
+        val bajeHi = Regex("""(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|बजे)\s*(.+)$""", RegexOption.IGNORE_CASE)
+        val match = if (lower.contains("baje") || lower.contains("बजे")) bajeHi.find(text) else atTime.find(text)
+        match?.let { m ->
+            var hr = m.groupValues[1].toIntOrNull() ?: return@let
+            val min = m.groupValues[2].toIntOrNull() ?: 0
+            val suffix = m.groupValues[3].lowercase()
+            if (suffix == "pm" && hr in 1..11) hr += 12
+            if (suffix == "am" && hr == 12) hr = 0
+            if (lower.contains("shaam") || lower.contains("raat")) {
+                if (hr in 1..11) hr += 12
+            }
+            val cmd = m.groupValues[4].replace(Regex("""^(yaad dilana|remind me to|to|ki)\s+""", RegexOption.IGNORE_CASE), "").trim()
+            if (hr in 0..23 && min in 0..59 && cmd.isNotEmpty()) {
+                return AgentAction.ScheduleTask(cmd, exactHour = hr, exactMinute = min, repeatDaily = repeatDaily)
+            }
+        }
+        return null
     }
 
     private fun parseWhatsApp(text: String, lower: String): Pair<String, String>? {

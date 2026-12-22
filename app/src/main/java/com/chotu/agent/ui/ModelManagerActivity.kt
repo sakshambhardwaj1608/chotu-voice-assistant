@@ -1,7 +1,11 @@
 package com.chotu.agent.ui
 
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -11,18 +15,64 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
-import com.chotu.agent.llm.LiteRtAgentEngine
+import com.chotu.agent.agent.AgentExecutor
+import com.chotu.agent.data.PrefsManager
+import com.chotu.agent.llm.ModelDownloadService
 import com.chotu.agent.stt.VoskModelManager
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.zip.ZipInputStream
 
 class ModelManagerActivity : AppCompatActivity() {
+
+    private lateinit var btnQwen: Button
+    private lateinit var pbQwen: ProgressBar
+    private lateinit var btnHindi: Button
+    private lateinit var pbHindi: ProgressBar
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val key = intent.getStringExtra(ModelDownloadService.EXTRA_MODEL_KEY) ?: return
+            val progress = intent.getIntExtra(ModelDownloadService.EXTRA_PROGRESS, 0)
+            val status = intent.getStringExtra(ModelDownloadService.EXTRA_STATUS).orEmpty()
+            val done = intent.getBooleanExtra(ModelDownloadService.EXTRA_DONE, false)
+            val err = intent.getStringExtra(ModelDownloadService.EXTRA_ERROR)
+
+            if (key == ModelDownloadService.KEY_QWEN) {
+                if (err != null) {
+                    pbQwen.visibility = View.GONE
+                    btnQwen.isEnabled = true
+                    btnQwen.text = "Retry Qwen3-0.6B"
+                    Toast.makeText(this@ModelManagerActivity, status, Toast.LENGTH_LONG).show()
+                } else if (done) {
+                    pbQwen.visibility = View.GONE
+                    btnQwen.isEnabled = true
+                    btnQwen.text = status
+                } else {
+                    pbQwen.visibility = View.VISIBLE
+                    pbQwen.progress = progress
+                    btnQwen.isEnabled = false
+                    btnQwen.text = status
+                }
+            } else if (key == ModelDownloadService.KEY_HINDI_STT) {
+                if (err != null) {
+                    pbHindi.visibility = View.GONE
+                    btnHindi.isEnabled = true
+                    btnHindi.text = "Retry Hindi STT"
+                    Toast.makeText(this@ModelManagerActivity, status, Toast.LENGTH_LONG).show()
+                } else if (done) {
+                    pbHindi.visibility = View.GONE
+                    btnHindi.isEnabled = false
+                    btnHindi.text = status
+                } else {
+                    pbHindi.visibility = View.VISIBLE
+                    pbHindi.progress = progress
+                    btnHindi.isEnabled = false
+                    btnHindi.text = status
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,31 +86,45 @@ class ModelManagerActivity : AppCompatActivity() {
         val availGb = memInfo.availMem / (1024.0 * 1024.0 * 1024.0)
         tvRam.text = String.format("Device RAM: %.1f GB total (%.1f GB free)", totalGb, availGb)
 
-        val liteRt = LiteRtAgentEngine(this)
-        val btnQwen = findViewById<Button>(R.id.btnDownloadQwen)
-        val pbQwen = findViewById<ProgressBar>(R.id.pbQwen)
+        btnQwen = findViewById(R.id.btnDownloadQwen)
+        pbQwen = findViewById(R.id.pbQwen)
+        btnHindi = findViewById(R.id.btnDownloadWhisper)
+        pbHindi = findViewById(R.id.pbWhisper)
 
-        if (liteRt.isModelDownloaded()) {
-            btnQwen.text = "Qwen3-0.6B Downloaded ✓"
-        }
+        syncButtonStates()
 
         btnQwen.setOnClickListener {
-            downloadFile(
-                url = LiteRtAgentEngine.QWEN3_URL,
-                dest = liteRt.modelFile(),
-                button = btnQwen,
-                progressBar = pbQwen,
-                doneLabel = "Qwen3-0.6B Downloaded ✓"
-            )
+            val app = application as ChotuApplication
+            if (app.liteRtEngine.isInitialized()) {
+                Toast.makeText(this, "Qwen3-0.6B is already downloaded and loaded ✓", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (app.liteRtEngine.isModelDownloaded()) {
+                btnQwen.isEnabled = false
+                btnQwen.text = "Loading Qwen3-0.6B into memory..."
+                lifecycleScope.launch {
+                    val res = app.liteRtEngine.initialize(AgentExecutor(this@ModelManagerActivity), PrefsManager(this@ModelManagerActivity).whatsappAutoSend)
+                    btnQwen.isEnabled = true
+                    btnQwen.text = if (res.isSuccess) "Qwen3-0.6B Downloaded & Loaded ✓" else "Load failed — tap to retry"
+                }
+                return@setOnClickListener
+            }
+            // Start background download service so it continues even if user closes UI!
+            ModelDownloadService.startDownload(this, ModelDownloadService.KEY_QWEN)
+            pbQwen.visibility = View.VISIBLE
+            btnQwen.isEnabled = false
+            btnQwen.text = "Downloading in background..."
         }
 
-        val btnHindi = findViewById<Button>(R.id.btnDownloadWhisper)
-        val pbHindi = findViewById<ProgressBar>(R.id.pbWhisper)
-        if (VoskModelManager.isHindiDownloaded(this)) {
-            btnHindi.text = "Offline Hindi STT Active ✓"
-        }
         btnHindi.setOnClickListener {
-            downloadAndUnzipVoskHindi(btnHindi, pbHindi)
+            if (VoskModelManager.isHindiDownloaded(this)) {
+                Toast.makeText(this, "Offline Hindi STT is already active ✓", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            ModelDownloadService.startDownload(this, ModelDownloadService.KEY_HINDI_STT)
+            pbHindi.visibility = View.VISIBLE
+            btnHindi.isEnabled = false
+            btnHindi.text = "Downloading in background..."
         }
 
         findViewById<Button>(R.id.btnOpenAndroidOfflinePacks).setOnClickListener {
@@ -72,163 +136,52 @@ class ModelManagerActivity : AppCompatActivity() {
         }
     }
 
-    private fun downloadFile(
-        url: String,
-        dest: File,
-        button: Button,
-        progressBar: ProgressBar,
-        doneLabel: String
-    ) {
-        button.isEnabled = false
-        progressBar.visibility = View.VISIBLE
-        progressBar.isIndeterminate = false
-        progressBar.progress = 0
-
-        lifecycleScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                try {
-                    val tmp = File(dest.parentFile, "${dest.name}.part")
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                        instanceFollowRedirects = true
-                        connectTimeout = 20_000
-                        readTimeout = 45_000
-                    }
-                    conn.connect()
-                    if (conn.responseCode !in 200..299) {
-                        return@withContext Result.failure<Unit>(RuntimeException("HTTP ${conn.responseCode}"))
-                    }
-                    val total = conn.contentLengthLong
-                    conn.inputStream.use { input ->
-                        tmp.outputStream().use { out ->
-                            val buf = ByteArray(32 * 1024)
-                            var downloaded = 0L
-                            var read = input.read(buf)
-                            while (read != -1) {
-                                out.write(buf, 0, read)
-                                downloaded += read
-                                if (total > 0) {
-                                    val pct = ((downloaded * 100L) / total).toInt()
-                                    withContext(Dispatchers.Main) {
-                                        progressBar.progress = pct
-                                        button.text = "Downloading... $pct% (${downloaded / (1024 * 1024)} MB)"
-                                    }
-                                }
-                                read = input.read(buf)
-                            }
-                        }
-                    }
-                    if (dest.exists()) dest.delete()
-                    tmp.renameTo(dest)
-                    Result.success(Unit)
-                } catch (e: Exception) {
-                    Result.failure(e)
-                }
+    private fun syncButtonStates() {
+        val app = application as ChotuApplication
+        when {
+            ModelDownloadService.activeDownloadKey == ModelDownloadService.KEY_QWEN -> {
+                pbQwen.visibility = View.VISIBLE
+                pbQwen.progress = ModelDownloadService.lastProgress
+                btnQwen.isEnabled = false
+                btnQwen.text = ModelDownloadService.lastStatus.ifEmpty { "Downloading in background..." }
             }
-
-            progressBar.visibility = View.GONE
-            if (res.isSuccess) {
-                button.text = doneLabel
-                Toast.makeText(this@ModelManagerActivity, "$doneLabel!", Toast.LENGTH_SHORT).show()
-            } else {
-                button.isEnabled = true
-                button.text = "Retry Download"
-                Toast.makeText(
-                    this@ModelManagerActivity,
-                    "Failed: ${res.exceptionOrNull()?.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+            app.liteRtEngine.isInitialized() -> {
+                pbQwen.visibility = View.GONE
+                btnQwen.isEnabled = true
+                btnQwen.text = "Qwen3-0.6B Downloaded & Loaded ✓"
             }
+            app.liteRtEngine.isModelDownloaded() -> {
+                pbQwen.visibility = View.GONE
+                btnQwen.isEnabled = true
+                btnQwen.text = "Downloaded ✓ (Tap to Load)"
+            }
+        }
+
+        if (ModelDownloadService.activeDownloadKey == ModelDownloadService.KEY_HINDI_STT) {
+            pbHindi.visibility = View.VISIBLE
+            pbHindi.progress = ModelDownloadService.lastProgress
+            btnHindi.isEnabled = false
+            btnHindi.text = ModelDownloadService.lastStatus.ifEmpty { "Downloading in background..." }
+        } else if (VoskModelManager.isHindiDownloaded(this)) {
+            pbHindi.visibility = View.GONE
+            btnHindi.isEnabled = false
+            btnHindi.text = "Offline Hindi STT Active ✓"
         }
     }
 
-    private fun downloadAndUnzipVoskHindi(button: Button, progressBar: ProgressBar) {
-        button.isEnabled = false
-        progressBar.visibility = View.VISIBLE
-        progressBar.isIndeterminate = false
-        progressBar.progress = 0
-
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    val zipFile = File(cacheDir, "vosk-hi.zip")
-                    val conn = (URL("https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip")
-                        .openConnection() as HttpURLConnection).apply {
-                        instanceFollowRedirects = true
-                        connectTimeout = 15_000
-                        readTimeout = 30_000
-                    }
-                    conn.connect()
-                    if (conn.responseCode !in 200..299) {
-                        return@withContext Result.failure<Unit>(RuntimeException("HTTP ${conn.responseCode}"))
-                    }
-                    val total = conn.contentLengthLong
-                    conn.inputStream.use { input ->
-                        zipFile.outputStream().use { out ->
-                            val buf = ByteArray(16 * 1024)
-                            var downloaded = 0L
-                            var read = input.read(buf)
-                            while (read != -1) {
-                                out.write(buf, 0, read)
-                                downloaded += read
-                                if (total > 0) {
-                                    val pct = ((downloaded * 100L) / total).toInt()
-                                    withContext(Dispatchers.Main) {
-                                        progressBar.progress = pct
-                                        button.text = "Downloading... $pct%"
-                                    }
-                                }
-                                read = input.read(buf)
-                            }
-                        }
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        progressBar.isIndeterminate = true
-                        button.text = "Extracting Hindi model..."
-                    }
-
-                    val targetDir = File(filesDir, "vosk_models/hi")
-                    targetDir.deleteRecursively()
-                    targetDir.mkdirs()
-
-                    ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
-                        var entry = zis.nextEntry
-                        while (entry != null) {
-                            val name = entry.name.substringAfter("/", entry.name)
-                            if (name.isNotEmpty()) {
-                                val outFile = File(targetDir, name)
-                                if (entry.isDirectory) {
-                                    outFile.mkdirs()
-                                } else {
-                                    outFile.parentFile?.mkdirs()
-                                    outFile.outputStream().use { out -> zis.copyTo(out) }
-                                }
-                            }
-                            zis.closeEntry()
-                            entry = zis.nextEntry
-                        }
-                    }
-                    zipFile.delete()
-                    File(targetDir, ".ready").writeText("ok")
-                    Result.success(Unit)
-                } catch (e: Exception) {
-                    Result.failure(e)
-                }
-            }
-
-            progressBar.visibility = View.GONE
-            if (result.isSuccess) {
-                button.text = "Offline Hindi STT Active ✓"
-                Toast.makeText(this@ModelManagerActivity, "Offline Hindi STT ready!", Toast.LENGTH_SHORT).show()
-            } else {
-                button.isEnabled = true
-                button.text = "Retry Hindi Download"
-                Toast.makeText(
-                    this@ModelManagerActivity,
-                    "Failed: ${result.exceptionOrNull()?.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ModelDownloadService.ACTION_PROGRESS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(receiver, filter)
         }
+        syncButtonStates()
+    }
+
+    override fun onStop() {
+        try { unregisterReceiver(receiver) } catch (_: Exception) {}
+        super.onStop()
     }
 }

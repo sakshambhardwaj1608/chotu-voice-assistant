@@ -9,10 +9,11 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -68,7 +69,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Translucent Google-Assistant Style Wake Popup Overlay -->
         <activity
             android:name=".ui.WakeAssistantActivity"
             android:excludeFromRecents="true"
@@ -78,14 +78,19 @@
             android:theme="@style/Theme.ChotuOverlay" />
 
         <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:label="Nova Settings &amp; Models" />
+
+        <activity
             android:name=".ui.ModelManagerActivity"
             android:exported="false"
-            android:label="AI Edge Models" />
+            android:label="AI Models" />
 
         <activity
             android:name=".ui.NotesActivity"
             android:exported="false"
-            android:label="Offline Notes &amp; Tasks" />
+            android:label="Notes &amp; Scheduled Tasks" />
 
         <!-- Wispr-Flow Style Offline Voice + QWERTY Keyboard -->
         <service
@@ -115,11 +120,17 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- Always-On Background "Hey Chotu" Wake Word Service -->
+        <!-- Always-On Background "Hello Nova" Wake Word Service -->
         <service
             android:name=".wake.ChotuWakeService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Background Model Downloader Service (survives app minimize/close) -->
+        <service
+            android:name=".llm.ModelDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Floating Quick Assistant Bubble -->
         <service
@@ -127,12 +138,17 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Scheduled Task Receiver -->
+        <receiver
+            android:name=".agent.ScheduledTaskReceiver"
+            android:exported="false" />
+
         <!-- Quick Settings Notification Shade Tile -->
         <service
             android:name=".agent.ChotuQuickTileService"
             android:exported="true"
             android:icon="@drawable/ic_mic"
-            android:label="Chotu AI"
+            android:label="Nova AI"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

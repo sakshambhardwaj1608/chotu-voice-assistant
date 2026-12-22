@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Chotu AI</string>
-    <string name="keyboard_name">Chotu Voice Keyboard (Wispr Flow)</string>
+    <string name="app_name">Nova AI</string>
+    <string name="keyboard_name">Nova Voice Keyboard (Wispr Flow)</string>
     <string name="subtype_en_hi">English + Hindi Voice</string>
-    <string name="accessibility_service_label">Chotu AI WhatsApp &amp; Agent</string>
-    <string name="accessibility_service_description">Allows Chotu AI to automatically tap Send on WhatsApp messages and execute voice actions hands-free. Works 100% locally on your phone.</string>
+    <string name="accessibility_service_label">Nova AI WhatsApp &amp; Agent</string>
+    <string name="accessibility_service_description">Allows Nova AI to auto-send WhatsApp messages and run hands-free voice actions locally on your phone.</string>
 </resources>

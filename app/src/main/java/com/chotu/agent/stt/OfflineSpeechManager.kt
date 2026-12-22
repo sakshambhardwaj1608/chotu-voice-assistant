@@ -23,11 +23,8 @@ import org.vosk.android.RecognitionListener as VoskListener
 import org.vosk.android.SpeechService
 
 /**
- * Smart Auto Speech-to-Text Manager:
- * - "auto": Uses Android/Google SpeechRecognizer (best Hindi+Hinglish+English accuracy) with
- *   instant seamless fallback to 100% Offline Vosk if network/Google is unavailable!
- * - "vosk": Pure 100% Offline Vosk AudioRecord engine
- * - "google": System/Google SpeechRecognizer
+ * Crash-proof Dual Speech-to-Text Manager for Oppo/Realme/OnePlus/Vivo & all Android devices.
+ * Wraps every native/JNI/Recognizer call in try/catch(Throwable) so Mic taps never crash.
  */
 class OfflineSpeechManager(
     private val context: Context,
@@ -55,7 +52,7 @@ class OfflineSpeechManager(
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            onError("Microphone permission needed! Allow Mic in Setup.")
+            mainHandler.post { onError("Microphone permission needed! Tap Allow in Settings.") }
             return
         }
 
@@ -63,7 +60,12 @@ class OfflineSpeechManager(
             "vosk" -> startVoskOffline(languageTag)
             "google" -> startSystemSpeech(languageTag, allowOfflineFallback = false)
             else -> {
-                if (SpeechRecognizer.isRecognitionAvailable(context)) {
+                val sysAvail = try {
+                    SpeechRecognizer.isRecognitionAvailable(context)
+                } catch (_: Throwable) {
+                    false
+                }
+                if (sysAvail) {
                     startSystemSpeech(languageTag, allowOfflineFallback = true)
                 } else {
                     startVoskOffline(languageTag)
@@ -158,12 +160,12 @@ class OfflineSpeechManager(
                         mainHandler.post { stopListening() }
                     }
                 })
-            } catch (e: Throwable) {
-                Log.e("OfflineSpeechManager", "Vosk init exception", e)
+            } catch (t: Throwable) {
+                Log.e("OfflineSpeechManager", "Vosk init exception", t)
                 withContext(Dispatchers.Main) {
                     stopInternal()
                     onStateChanged(false)
-                    onError("Mic init failed: ${e.message}")
+                    onError("Mic unavailable (${t.javaClass.simpleName}). Check Mic permission.")
                 }
             }
         }
@@ -171,80 +173,91 @@ class OfflineSpeechManager(
 
     private fun startSystemSpeech(languageTag: String, allowOfflineFallback: Boolean) {
         mainHandler.post {
-            if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                if (allowOfflineFallback) startVoskOffline(languageTag)
-                else onError("System Speech unavailable on this device.")
-                return@post
-            }
-            stopInternal()
-            val sr = SpeechRecognizer.createSpeechRecognizer(context)
-            systemRecognizer = sr
-            sr.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    isListening = true
-                    onStateChanged(true)
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+                    if (allowOfflineFallback) startVoskOffline(languageTag)
+                    else onError("System Speech unavailable on this phone.")
+                    return@post
                 }
-
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {
-                    onRmsChanged(rmsdB)
-                }
-
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-
-                override fun onError(error: Int) {
-                    isListening = false
-                    onStateChanged(false)
-                    // Automatically fall back to 100% Offline Vosk if System/Google fails!
-                    val shouldFallback = allowOfflineFallback && error in setOf(
-                        SpeechRecognizer.ERROR_NETWORK,
-                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                        SpeechRecognizer.ERROR_SERVER,
-                        SpeechRecognizer.ERROR_CLIENT,
-                        12, // ERROR_LANGUAGE_NOT_SUPPORTED
-                        13  // ERROR_LANGUAGE_UNAVAILABLE
-                    )
-                    if (shouldFallback) {
-                        Log.w("OfflineSpeechManager", "System speech error $error, switching to Offline Vosk")
-                        startVoskOffline(languageTag)
-                        return
+                stopInternal()
+                val sr = SpeechRecognizer.createSpeechRecognizer(context)
+                systemRecognizer = sr
+                sr.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        isListening = true
+                        onStateChanged(true)
                     }
-                    val msg = when (error) {
-                        SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
-                        SpeechRecognizer.ERROR_NO_MATCH -> "Could not understand. Speak clearly and try again."
-                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected."
-                        else -> "Speech error ($error)"
+
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {
+                        onRmsChanged(rmsdB)
                     }
-                    onError(msg)
+
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+
+                    override fun onError(error: Int) {
+                        isListening = false
+                        onStateChanged(false)
+                        val shouldFallback = allowOfflineFallback && error in setOf(
+                            SpeechRecognizer.ERROR_NETWORK,
+                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                            SpeechRecognizer.ERROR_SERVER,
+                            SpeechRecognizer.ERROR_CLIENT,
+                            12,
+                            13
+                        )
+                        if (shouldFallback) {
+                            Log.w("OfflineSpeechManager", "System speech error $error -> Offline Vosk")
+                            startVoskOffline(languageTag)
+                            return
+                        }
+                        val msg = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
+                            SpeechRecognizer.ERROR_NO_MATCH -> "Could not understand. Try again."
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected."
+                            else -> "Speech error ($error)"
+                        }
+                        onError(msg)
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        isListening = false
+                        onStateChanged(false)
+                        val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val text = list?.firstOrNull().orEmpty().trim()
+                        if (text.isNotEmpty()) onFinal(text) else onError("No speech detected")
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        val text = list?.firstOrNull().orEmpty().trim()
+                        if (text.isNotEmpty()) onPartial(text)
+                    }
+
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 }
-
-                override fun onResults(results: Bundle?) {
-                    isListening = false
-                    onStateChanged(false)
-                    val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val text = list?.firstOrNull().orEmpty().trim()
-                    if (text.isNotEmpty()) onFinal(text) else onError("No speech detected")
+                sr.startListening(intent)
+            } catch (t: Throwable) {
+                Log.e("OfflineSpeechManager", "System SpeechRecognizer crash prevented", t)
+                stopInternal()
+                isListening = false
+                onStateChanged(false)
+                if (allowOfflineFallback) {
+                    startVoskOffline(languageTag)
+                } else {
+                    onError("System speech failed: ${t.message}")
                 }
-
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val text = list?.firstOrNull().orEmpty().trim()
-                    if (text.isNotEmpty()) onPartial(text)
-                }
-
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
-            sr.startListening(intent)
         }
     }
 
@@ -254,7 +267,7 @@ class OfflineSpeechManager(
             if (vs != null) {
                 try {
                     vs.stop()
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     stopInternal()
                     onStateChanged(false)
                 }
@@ -262,7 +275,7 @@ class OfflineSpeechManager(
             }
             try {
                 systemRecognizer?.stopListening()
-            } catch (_: Exception) {}
+            } catch (_: Throwable) {}
             isListening = false
             onStateChanged(false)
         }
@@ -276,17 +289,17 @@ class OfflineSpeechManager(
         try {
             voskService?.stop()
             voskService?.shutdown()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         voskService = null
         try {
             voskRecognizer?.close()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         voskRecognizer = null
 
         try {
             systemRecognizer?.cancel()
             systemRecognizer?.destroy()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         systemRecognizer = null
         isListening = false
     }

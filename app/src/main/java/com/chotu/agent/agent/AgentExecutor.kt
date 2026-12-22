@@ -35,6 +35,22 @@ class AgentExecutor(private val context: Context) {
             is AgentAction.MakeCall -> executeCall(action.contactName)
             is AgentAction.SetAlarm -> executeAlarm(action.hour, action.minute, action.label)
             is AgentAction.SetTimer -> executeTimer(action.seconds, action.label)
+            is AgentAction.ScheduleTask -> {
+                val item = AgentScheduler.scheduleTask(
+                    context,
+                    action.commandText,
+                    action.delaySeconds,
+                    action.exactHour,
+                    action.exactMinute,
+                    action.repeatDaily
+                )
+                "Task #${item.id} scheduled for ${item.formattedTime()}"
+            }
+            is AgentAction.ListScheduledTasks -> {
+                val tasks = AgentScheduler.getTasks(context)
+                if (tasks.isEmpty()) "No scheduled tasks."
+                else tasks.joinToString("\n") { "• ${it.formattedTime()}: ${it.commandText}" }
+            }
             is AgentAction.ToggleFlashlight -> executeFlashlight(action.enable)
             is AgentAction.AdjustVolume -> executeVolume(action.direction)
             is AgentAction.MediaControl -> executeMedia(action.command)

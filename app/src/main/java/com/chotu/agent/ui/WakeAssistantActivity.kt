@@ -58,30 +58,35 @@ class WakeAssistantActivity : AppCompatActivity() {
             },
             onFinal = { cmd ->
                 orbAnimator?.cancel()
-                val res = ChotuAgentBrain.process(cmd)
-                val exec = executor.execute(res.action, prefs.whatsappAutoSend)
-                val reply = if (exec != null && (res.action is AgentAction.CheckBattery || res.action is AgentAction.ScreenAction)) {
-                    exec
-                } else {
-                    res.replyText
+                val plan = ChotuAgentBrain.processPlan(cmd)
+                val replies = ArrayList<String>()
+                var isHindi = false
+                for (res in plan) {
+                    val exec = executor.execute(res.action, prefs.whatsappAutoSend)
+                    val r = if (exec != null && (res.action is AgentAction.CheckBattery || res.action is AgentAction.ScreenAction || res.action is AgentAction.ScheduleTask || res.action is AgentAction.ListScheduledTasks)) {
+                        exec
+                    } else res.replyText
+                    replies.add(r)
+                    isHindi = res.replyIsHindi
                 }
-                tvTitle.text = "Chotu AI"
+                val reply = replies.joinToString("\n")
+                tvTitle.text = "Nova AI"
                 tvTranscript.text = "$cmd\n→ $reply"
                 if (prefs.autoSpeakReplies) {
-                    (application as ChotuApplication).ttsManager.speak(reply, prefs.selectedVoice, res.replyIsHindi)
+                    (application as ChotuApplication).ttsManager.speak(reply, prefs.selectedVoice, isHindi)
                 }
                 handler.postDelayed({ finish() }, 2000)
             },
             onRmsChanged = {},
             onError = { err ->
                 orbAnimator?.cancel()
-                tvTitle.text = "Chotu AI"
+                tvTitle.text = "Nova AI"
                 tvTranscript.text = err
                 handler.postDelayed({ finish() }, 1800)
             },
             onStateChanged = { listening ->
                 if (listening) {
-                    tvTitle.text = "Hey Chotu • Listening..."
+                    tvTitle.text = "Hello Nova • Listening..."
                 }
             }
         )

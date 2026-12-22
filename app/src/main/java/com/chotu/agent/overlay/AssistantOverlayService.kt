@@ -162,11 +162,15 @@ class AssistantOverlayService : Service() {
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("Chotu AI Assistant Ready")
+            .setContentTitle("Nova AI Quick Bubble")
             .setContentText("Tap floating mic bubble anytime to talk.")
             .setSmallIcon(R.drawable.ic_mic)
             .build()
-        startForeground(101, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(101, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(101, notification)
+        }
     }
 
     override fun onDestroy() {

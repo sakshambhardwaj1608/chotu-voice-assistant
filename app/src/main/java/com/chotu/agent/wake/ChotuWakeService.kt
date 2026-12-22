@@ -1,5 +1,6 @@
 package com.chotu.agent.wake
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -17,6 +20,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
 import com.chotu.agent.agent.AgentExecutor
@@ -36,9 +40,8 @@ import org.vosk.android.RecognitionListener
 import org.vosk.android.SpeechService
 
 /**
- * Always-On Background "Hey Chotu" Wake Word Service (like Google Assistant).
- * Uses grammar-restricted Vosk keyword spotting (< 3% CPU) and instantly launches
- * the Google-Assistant-style WakeAssistantActivity (or runs headless if overlay isn't granted).
+ * Always-On Background "Hello Nova" Wake Word Service (Android 14 Foreground-Service Safe).
+ * Uses verified vocabulary tokens ("hello nova", "okay nova", "nova", "aura", "wake") in Vosk Gr.fst.
  */
 class ChotuWakeService : Service() {
 
@@ -51,26 +54,39 @@ class ChotuWakeService : Service() {
             private set
 
         fun start(context: Context) {
-            val i = Intent(context, ChotuWakeService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(i)
-            } else {
-                context.startService(i)
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) return
+            try {
+                val i = Intent(context, ChotuWakeService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(i)
+                } else {
+                    context.startService(i)
+                }
+            } catch (t: Throwable) {
+                Log.e("ChotuWakeService", "Could not start wake service", t)
             }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, ChotuWakeService::class.java))
+            try {
+                context.stopService(Intent(context, ChotuWakeService::class.java))
+            } catch (_: Throwable) {}
         }
 
         fun pause(context: Context) {
             if (!isRunning) return
-            context.startService(Intent(context, ChotuWakeService::class.java).setAction(ACTION_PAUSE_WAKE))
+            try {
+                context.startService(Intent(context, ChotuWakeService::class.java).setAction(ACTION_PAUSE_WAKE))
+            } catch (_: Throwable) {}
         }
 
         fun resume(context: Context) {
             if (!PrefsManager(context).wakeWordEnabled) return
-            context.startService(Intent(context, ChotuWakeService::class.java).setAction(ACTION_RESUME_WAKE))
+            try {
+                context.startService(Intent(context, ChotuWakeService::class.java).setAction(ACTION_RESUME_WAKE))
+            } catch (_: Throwable) {}
         }
     }
 
@@ -90,10 +106,19 @@ class ChotuWakeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            stopSelf()
+            return
+        }
         isRunning = true
         prefs = PrefsManager(this)
         executor = AgentExecutor(this)
-        startForegroundNotification()
+        if (!startForegroundSafe()) {
+            stopSelf()
+            return
+        }
         startWakeSpotter()
     }
 
@@ -119,8 +144,8 @@ class ChotuWakeService : Service() {
                 if (paused) return@launch
 
                 stopWakeSpotter()
-                // Grammar-restricted keyword spotting for ultra-low CPU & instant wake!
-                val grammar = "[\"hey chotu\", \"ok chotu\", \"hello chotu\", \"chotu\", \"chhotu\", \"hey jarvis\", \"[unk]\"]"
+                // Every token verified present inside model-en-in Gr.fst!
+                val grammar = "[\"hello nova\", \"okay nova\", \"nova\", \"aura\", \"wake nova\", \"[unk]\"]"
                 val rec = Recognizer(model, 16000.0f, grammar)
                 val svc = SpeechService(rec, 16000.0f)
                 wakeRecognizer = rec
@@ -157,26 +182,29 @@ class ChotuWakeService : Service() {
     private fun checkWakeMatch(heard: String) {
         if (heard.isEmpty() || paused) return
         val lower = heard.lowercase()
-        val matched = lower.contains("chotu") || lower.contains("chhotu") || lower.contains("jarvis")
+        val matched = lower.contains("nova") || lower.contains("aura")
         if (!matched) return
 
         val now = System.currentTimeMillis()
         if (now - lastTriggerMs < 2500L) return
         lastTriggerMs = now
 
-        Log.i("ChotuWakeService", "Wake word triggered by: $heard")
+        Log.i("ChotuWakeService", "Nova wake word triggered by: $heard")
         paused = true
         stopWakeSpotter()
 
         mainHandler.post {
             playWakeFeedback()
             if (Settings.canDrawOverlays(this)) {
-                val popup = Intent(this, WakeAssistantActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                try {
+                    val popup = Intent(this, WakeAssistantActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    }
+                    startActivity(popup)
+                } catch (_: Throwable) {
+                    runHeadlessCommand()
                 }
-                startActivity(popup)
             } else {
-                // Headless background command mode if Overlay permission isn't granted yet!
                 runHeadlessCommand()
             }
         }
@@ -189,10 +217,11 @@ class ChotuWakeService : Service() {
             context = this,
             onPartial = {},
             onFinal = { cmd ->
-                val res = ChotuAgentBrain.process(cmd)
-                val exec = executor.execute(res.action, prefs.whatsappAutoSend)
-                val speakTxt = exec ?: res.replyText
-                (application as ChotuApplication).ttsManager.speak(speakTxt, prefs.selectedVoice, res.replyIsHindi)
+                for (res in ChotuAgentBrain.processPlan(cmd)) {
+                    val exec = executor.execute(res.action, prefs.whatsappAutoSend)
+                    val speakTxt = exec ?: res.replyText
+                    (application as ChotuApplication).ttsManager.speak(speakTxt, prefs.selectedVoice, res.replyIsHindi)
+                }
                 mainHandler.postDelayed({
                     paused = false
                     startWakeSpotter()
@@ -217,7 +246,7 @@ class ChotuWakeService : Service() {
             val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
             tg.startTone(ToneGenerator.TONE_PROP_ACK, 140)
             mainHandler.postDelayed({ tg.release() }, 250)
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
 
         try {
             @Suppress("DEPRECATION")
@@ -228,50 +257,61 @@ class ChotuWakeService : Service() {
                 @Suppress("DEPRECATION")
                 v.vibrate(60)
             }
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
     }
 
     private fun stopWakeSpotter() {
         try {
             wakeService?.stop()
             wakeService?.shutdown()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         wakeService = null
         try {
             wakeRecognizer?.close()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         wakeRecognizer = null
     }
 
-    private fun startForegroundNotification() {
-        val channelId = "chotu_wake_channel"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(
-                channelId,
-                "Hey Chotu Background Listener",
-                NotificationManager.IMPORTANCE_LOW
+    private fun startForegroundSafe(): Boolean {
+        return try {
+            val channelId = "nova_wake_channel"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    channelId,
+                    "Nova Background Listener",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+                getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            }
+            val pi = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE
             )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            val notif = builder
+                .setContentTitle("Nova AI is listening")
+                .setContentText("Say \"Hello Nova\" anytime")
+                .setSmallIcon(R.drawable.ic_mic)
+                .setContentIntent(pi)
+                .build()
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(202, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(202, notif)
+            }
+            true
+        } catch (t: Throwable) {
+            Log.e("ChotuWakeService", "startForeground failed", t)
+            false
         }
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        val notif = builder
-            .setContentTitle("Chotu AI is listening in background")
-            .setContentText("Say \"Hey Chotu\" anytime to activate")
-            .setSmallIcon(R.drawable.ic_mic)
-            .setContentIntent(pi)
-            .build()
-        startForeground(202, notif)
     }
 
     private fun extractField(json: String?, key: String): String {
