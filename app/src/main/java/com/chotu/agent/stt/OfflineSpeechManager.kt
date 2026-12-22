@@ -23,9 +23,11 @@ import org.vosk.android.RecognitionListener as VoskListener
 import org.vosk.android.SpeechService
 
 /**
- * Dual-Engine Speech-to-Text Manager:
- * 1. Primary (100% Offline, works on Realme/Oppo/Vivo/OnePlus with zero Google dependency): Vosk AudioRecord Engine
- * 2. Secondary (System/Google SpeechRecognizer without forced offline trap)
+ * Smart Auto Speech-to-Text Manager:
+ * - "auto": Uses Android/Google SpeechRecognizer (best Hindi+Hinglish+English accuracy) with
+ *   instant seamless fallback to 100% Offline Vosk if network/Google is unavailable!
+ * - "vosk": Pure 100% Offline Vosk AudioRecord engine
+ * - "google": System/Google SpeechRecognizer
  */
 class OfflineSpeechManager(
     private val context: Context,
@@ -49,25 +51,31 @@ class OfflineSpeechManager(
     var isListening: Boolean = false
         private set
 
-    fun startListening(languageTag: String = "en-IN", useSystemEngine: Boolean = false) {
+    fun startListening(languageTag: String = "en-IN", sttMode: String = "auto") {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            onError("Microphone permission needed! Tap '1. Permissions' to allow.")
+            onError("Microphone permission needed! Allow Mic in Setup.")
             return
         }
 
-        if (useSystemEngine) {
-            startSystemSpeech(languageTag)
-        } else {
-            startVoskOffline(languageTag)
+        when (sttMode) {
+            "vosk" -> startVoskOffline(languageTag)
+            "google" -> startSystemSpeech(languageTag, allowOfflineFallback = false)
+            else -> {
+                if (SpeechRecognizer.isRecognitionAvailable(context)) {
+                    startSystemSpeech(languageTag, allowOfflineFallback = true)
+                } else {
+                    startVoskOffline(languageTag)
+                }
+            }
         }
     }
 
     private fun startVoskOffline(languageTag: String) {
         mainHandler.post {
             stopInternal()
-            onPartial("Preparing offline voice engine...")
+            onPartial("Listening offline...")
         }
 
         scope.launch {
@@ -75,8 +83,7 @@ class OfflineSpeechManager(
                 val model = VoskModelManager.getModel(context, languageTag)
                 if (model == null) {
                     withContext(Dispatchers.Main) {
-                        onError("Offline Vosk failed to load. Switching to System Speech...")
-                        startSystemSpeech(languageTag)
+                        onError("Offline voice model failed to load.")
                     }
                     return@launch
                 }
@@ -91,7 +98,6 @@ class OfflineSpeechManager(
                 withContext(Dispatchers.Main) {
                     isListening = true
                     onStateChanged(true)
-                    onPartial("Listening offline...")
                 }
 
                 svc.startListening(object : VoskListener {
@@ -99,10 +105,11 @@ class OfflineSpeechManager(
                         val p = extractJsonField(hypothesis, "partial")
                         if (p.isNotEmpty()) {
                             lastPartialText = p
-                            val combined = if (accumulatedText.isNotEmpty()) {
-                                "${accumulatedText} $p"
-                            } else p
-                            mainHandler.post { onPartial(combined) }
+                            val combined = if (accumulatedText.isNotEmpty()) "$accumulatedText $p" else p
+                            mainHandler.post {
+                                onRmsChanged(6.0f)
+                                onPartial(combined)
+                            }
                         }
                     }
 
@@ -113,7 +120,6 @@ class OfflineSpeechManager(
                             accumulatedText.append(t)
                             lastPartialText = ""
                             val full = accumulatedText.toString().trim()
-                            // Deliver immediately on natural speech pause for snappy assistant UX!
                             mainHandler.post {
                                 stopInternal()
                                 onStateChanged(false)
@@ -134,11 +140,8 @@ class OfflineSpeechManager(
                         mainHandler.post {
                             stopInternal()
                             onStateChanged(false)
-                            if (full.isNotEmpty()) {
-                                onFinal(full)
-                            } else {
-                                onError("No speech detected. Speak closer to mic.")
-                            }
+                            if (full.isNotEmpty()) onFinal(full)
+                            else onError("Could not hear speech. Speak clearly near mic.")
                         }
                     }
 
@@ -152,9 +155,7 @@ class OfflineSpeechManager(
                     }
 
                     override fun onTimeout() {
-                        mainHandler.post {
-                            stopListening()
-                        }
+                        mainHandler.post { stopListening() }
                     }
                 })
             } catch (e: Throwable) {
@@ -162,17 +163,17 @@ class OfflineSpeechManager(
                 withContext(Dispatchers.Main) {
                     stopInternal()
                     onStateChanged(false)
-                    onError("Vosk error (${e.message}), trying System Speech...")
-                    startSystemSpeech(languageTag)
+                    onError("Mic init failed: ${e.message}")
                 }
             }
         }
     }
 
-    private fun startSystemSpeech(languageTag: String) {
+    private fun startSystemSpeech(languageTag: String, allowOfflineFallback: Boolean) {
         mainHandler.post {
             if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                onError("System Speech unavailable on this phone. Use Offline Vosk mode.")
+                if (allowOfflineFallback) startVoskOffline(languageTag)
+                else onError("System Speech unavailable on this device.")
                 return@post
             }
             stopInternal()
@@ -195,14 +196,26 @@ class OfflineSpeechManager(
                 override fun onError(error: Int) {
                     isListening = false
                     onStateChanged(false)
+                    // Automatically fall back to 100% Offline Vosk if System/Google fails!
+                    val shouldFallback = allowOfflineFallback && error in setOf(
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                        SpeechRecognizer.ERROR_SERVER,
+                        SpeechRecognizer.ERROR_CLIENT,
+                        12, // ERROR_LANGUAGE_NOT_SUPPORTED
+                        13  // ERROR_LANGUAGE_UNAVAILABLE
+                    )
+                    if (shouldFallback) {
+                        Log.w("OfflineSpeechManager", "System speech error $error, switching to Offline Vosk")
+                        startVoskOffline(languageTag)
+                        return
+                    }
                     val msg = when (error) {
                         SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
-                        SpeechRecognizer.ERROR_NO_MATCH -> "Could not hear clearly, try again"
-                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected"
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                            "System speech needs internet or offline pack. Switch STT Engine to Offline Vosk!"
-                        else -> "System speech error ($error)"
+                        SpeechRecognizer.ERROR_NO_MATCH -> "Could not understand. Speak clearly and try again."
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected."
+                        else -> "Speech error ($error)"
                     }
                     onError(msg)
                 }

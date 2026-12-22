@@ -15,9 +15,18 @@ class PrefsManager(context: Context) {
         get() = prefs.getString("speech_lang", "en-IN") ?: "en-IN"
         set(value) = prefs.edit().putString("speech_lang", value).apply()
 
-    var useSystemSpeech: Boolean
-        get() = prefs.getBoolean("use_system_speech", false)
-        set(value) = prefs.edit().putBoolean("use_system_speech", value).apply()
+    /** "auto" (Google/System with offline Vosk fallback), "vosk" (100% offline), "google" (system) */
+    var sttMode: String
+        get() = prefs.getString("stt_mode", "auto") ?: "auto"
+        set(value) = prefs.edit().putString("stt_mode", value).apply()
+
+    var wakeWordEnabled: Boolean
+        get() = prefs.getBoolean("wake_word_enabled", false)
+        set(value) = prefs.edit().putBoolean("wake_word_enabled", value).apply()
+
+    var wakeNickname: String
+        get() = prefs.getString("wake_nickname", "hey chotu") ?: "hey chotu"
+        set(value) = prefs.edit().putString("wake_nickname", value).apply()
 
     var whatsappAutoSend: Boolean
         get() = prefs.getBoolean("whatsapp_auto_send", true)
@@ -30,12 +39,4 @@ class PrefsManager(context: Context) {
     var autoSpeakReplies: Boolean
         get() = prefs.getBoolean("auto_speak_replies", true)
         set(value) = prefs.edit().putBoolean("auto_speak_replies", value).apply()
-
-    var whisperModelDownloaded: Boolean
-        get() = prefs.getBoolean("whisper_model_downloaded", false)
-        set(value) = prefs.edit().putBoolean("whisper_model_downloaded", value).apply()
-
-    var llmModelDownloaded: Boolean
-        get() = prefs.getBoolean("llm_model_downloaded", false)
-        set(value) = prefs.edit().putBoolean("llm_model_downloaded", value).apply()
 }

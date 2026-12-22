@@ -2,16 +2,18 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0D1117"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:background="#090D16"
+    android:orientation="vertical">
 
-    <!-- Header -->
+    <!-- Top App Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -22,330 +24,830 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chotu AI v2.0"
-                android:textColor="#F0F6FC"
+                android:text="Chotu AI"
+                android:textColor="#F8FAFC"
                 android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvHeaderSub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chotu-TTS v0.3 • Wispr Keyboard • Offline Agent"
-                android:textColor="#00D4FF"
+                android:text="Hey Chotu Ready • Chotu-TTS + LiteRT Edge"
+                android:textColor="#38BDF8"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnNotes"
-            style="?android:attr/borderlessButtonStyle"
+        <!-- Background "Hey Chotu" Wake Switch -->
+        <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:backgroundTint="#21262D"
-            android:text="Notes 📝"
-            android:textColor="#10B981"
-            android:textSize="12sp" />
+            android:layout_height="34dp"
+            android:background="@drawable/bg_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp">
 
-        <Button
-            android:id="@+id/btnModels"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:backgroundTint="#21262D"
-            android:text="Models ⚙"
-            android:textColor="#F0F6FC"
-            android:textSize="12sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hey Chotu"
+                android:textColor="#E2E8F0"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Switch
+                android:id="@+id/swWakeWord"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Scrollable Setup + Conversation -->
-    <ScrollView
-        android:id="@+id/scrollLog"
+    <!-- Main Content Frame -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
         android:layout_weight="1">
 
+        <!-- TAB 1: ASSISTANT HOME -->
         <LinearLayout
+            android:id="@+id/tabAssistant"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp">
 
-            <!-- Setup Card -->
+            <!-- Status / Mode Strip -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#161B22"
-                android:orientation="vertical"
-                android:padding="12dp">
+                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:id="@+id/btnSttModePill"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Quick Setup (One-Time)"
-                    android:textColor="#F0F6FC"
-                    android:textSize="14sp"
+                    android:background="@drawable/bg_pill"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="5dp"
+                    android:text="STT: Smart Auto"
+                    android:textColor="#38BDF8"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/btnLangPill"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_pill"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="5dp"
+                    android:text="Lang: EN-IN"
+                    android:textColor="#10B981"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
-                    <Button
-                        android:id="@+id/btnPermSetup"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="1. Permissions"
-                        android:textColor="#00D4FF"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnEnableIme"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="2. Voice Keyboard"
-                        android:textColor="#10B981"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/btnLlmStatusPill"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnEnableAccessibility"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="3. WhatsApp Agent"
-                        android:textColor="#8B5CF6"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnStartBubble"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="4. Floating Bubble"
-                        android:textColor="#F0F6FC"
-                        android:textSize="11sp" />
-                </LinearLayout>
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_pill"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="5dp"
+                    android:text="Edge LLM: Off"
+                    android:textColor="#A78BFA"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Toggles & Chotu-TTS Voice Test -->
+            <!-- Chat Bubbles RecyclerView -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvChat"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingVertical="6dp" />
+
+            <!-- Live Partial Transcript Bar -->
+            <TextView
+                android:id="@+id/tvAssistantLive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:gravity="center"
+                android:text="Tap the glowing orb or say 'Hey Chotu'"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
+
+            <!-- Glowing Voice Orb + Command Input -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="#161B22"
-                android:orientation="vertical"
-                android:padding="12dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="10dp">
 
+                <EditText
+                    android:id="@+id/etCommand"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill"
+                    android:hint="Ask anything or give command..."
+                    android:imeOptions="actionSend"
+                    android:inputType="text"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="#F8FAFC"
+                    android:textColorHint="#64748B"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/btnSendText"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:text="➤"
+                    android:textColor="#38BDF8"
+                    android:textSize="18sp" />
+
+                <FrameLayout
+                    android:id="@+id/btnMainOrb"
+                    android:layout_width="58dp"
+                    android:layout_height="58dp"
+                    android:background="@drawable/bg_orb_glow">
+
+                    <ImageView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="Speak"
+                        android:src="@drawable/ic_mic" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- TAB 2: AI EDGE GALLERY -->
+        <ScrollView
+            android:id="@+id/tabGallery"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+
+                <!-- Google AI Edge LLM Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                    <Button
-                        android:id="@+id/btnVoiceToggle"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="Voice: af_heart"
-                        android:textColor="#00D4FF"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnTestChotuTts"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#10B981"
-                        android:text="▶ Test Chotu-TTS"
-                        android:textColor="#0D1117"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="GOOGLE AI EDGE • LITERT-LM"
+                        android:textColor="#A78BFA"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
-                    <Button
-                        android:id="@+id/btnMainLang"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#21262D"
-                        android:text="STT: EN-IN"
-                        android:textColor="#F0F6FC"
-                        android:textSize="11sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="On-Device AI Brain (Qwen3-0.6B)"
+                        android:textColor="#F8FAFC"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvGalleryLlmStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Download Qwen3-0.6B (343 MB .litertlm) in Models for offline AI Chat, Tool Calling &amp; Prompt Lab."
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnLoadEdgeLlm"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#7C3AED"
+                            android:text="Load Edge LLM"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnOpenModels"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#1E293B"
+                            android:text="Manage Models ⚙"
+                            android:textColor="#38BDF8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
-                <CheckBox
-                    android:id="@+id/cbAutoSend"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:checked="true"
-                    android:text="WhatsApp Auto-Send via Accessibility"
-                    android:textColor="#8B949E"
-                    android:textSize="12sp" />
-
-                <CheckBox
-                    android:id="@+id/cbWisprClean"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Wispr Flow Smart Punctuation &amp; Filler Cleanup"
-                    android:textColor="#8B949E"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <!-- Quick Example Chips -->
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:scrollbars="none">
-
-                <LinearLayout
+                <!-- Mobile Actions Section -->
+                <TextView
                     android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="Mobile Actions (Instant Tap or Voice)"
+                    android:textColor="#F8FAFC"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- Grid Row 1 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <Button
-                        android:id="@+id/chipWa"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
+                    <LinearLayout
+                        android:id="@+id/cardActionWhatsApp"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
-                        android:backgroundTint="#21262D"
-                        android:text="WhatsApp Manu"
-                        android:textColor="#10B981"
-                        android:textSize="11sp" />
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                    <Button
-                        android:id="@+id/chipYt"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginEnd="6dp"
-                        android:backgroundTint="#21262D"
-                        android:text="YouTube Play"
-                        android:textColor="#00D4FF"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="💬 WhatsApp"
+                            android:textColor="#10B981"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
 
-                    <Button
-                        android:id="@+id/chipMaps"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginEnd="6dp"
-                        android:backgroundTint="#21262D"
-                        android:text="Maps Nearby"
-                        android:textColor="#8B5CF6"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Auto-send message by voice"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
 
-                    <Button
-                        android:id="@+id/chipNote"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginEnd="6dp"
-                        android:backgroundTint="#21262D"
-                        android:text="Save Note"
-                        android:textColor="#F59E0B"
-                        android:textSize="11sp" />
+                    <LinearLayout
+                        android:id="@+id/cardActionFlash"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                    <Button
-                        android:id="@+id/chipBattery"
-                        style="?android:attr/borderlessButtonStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:backgroundTint="#21262D"
-                        android:text="Battery %"
-                        android:textColor="#F0F6FC"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="🔦 Flashlight"
+                            android:textColor="#F59E0B"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Toggle torch on / off"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                 </LinearLayout>
-            </HorizontalScrollView>
 
-            <!-- Conversation / Action Log -->
-            <TextView
-                android:id="@+id/tvChatLog"
+                <!-- Grid Row 2 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/cardActionYouTube"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="▶ YouTube"
+                            android:textColor="#EF4444"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Search &amp; play videos"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardActionMaps"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="🗺 Maps"
+                            android:textColor="#38BDF8"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Navigate anywhere"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Grid Row 3 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/cardActionNotes"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="📝 Voice Notes"
+                            android:textColor="#A78BFA"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Offline saved notes"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardActionTtsTest"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card_glass"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="🔊 Chotu-TTS"
+                            android:textColor="#10B981"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTtsVoiceSub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Test v0.3 voice (af_heart)"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Prompt Lab Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Prompt Lab &amp; Text Rewriter"
+                        android:textColor="#F8FAFC"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/etPromptLab"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="#0B1120"
+                        android:hint="Paste text to polish or ask AI..."
+                        android:minHeight="64dp"
+                        android:padding="10dp"
+                        android:textColor="#F8FAFC"
+                        android:textColorHint="#64748B"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnPromptPolish"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#0EA5E9"
+                            android:text="✨ Wispr Polish"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnPromptAskLlm"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#10B981"
+                            android:text="🤖 Ask Edge LLM"
+                            android:textColor="#090D16"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPromptOutput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="#E2E8F0"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- TAB 3: AUDIO SCRIBE & WISPR KEYBOARD -->
+        <ScrollView
+            android:id="@+id/tabScribe"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="#161B22"
-                android:lineSpacingExtra="4dp"
-                android:minHeight="150dp"
-                android:padding="12dp"
-                android:text="Chotu AI v2.0 ready! Speak or type any command:\n• 'Manu ko WhatsApp pe message bhej Hello'\n• 'YouTube pe lo-fi music chalao'\n• 'Maps pe nearest petrol pump dikhao'\n• 'Note likho kal meeting hai'\n• '1200 ka 18 percent kitna hota hai'\n• 'Battery kitni hai' / 'Flashlight on karo'"
-                android:textColor="#F0F6FC"
-                android:textSize="13sp" />
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
 
-        </LinearLayout>
-    </ScrollView>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-    <!-- Bottom Command Bar + Mic -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="AUDIO SCRIBE • WISPR FLOW"
+                        android:textColor="#10B981"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Live Dictation Pad"
+                        android:textColor="#F8FAFC"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/etScribeBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="150dp"
+                        android:layout_marginTop="10dp"
+                        android:background="#0B1120"
+                        android:gravity="top"
+                        android:hint="Tap Start Scribe to dictate cleanly, or tap here to test Chotu Voice Keyboard..."
+                        android:padding="12dp"
+                        android:textColor="#F8FAFC"
+                        android:textColorHint="#64748B"
+                        android:textSize="14sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnScribeMic"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#0EA5E9"
+                            android:text="🎙 Start Scribe"
+                            android:textColor="#FFFFFF" />
+
+                        <Button
+                            android:id="@+id/btnScribeCopy"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:backgroundTint="#1E293B"
+                            android:text="Copy"
+                            android:textColor="#10B981" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Wispr Flow + QWERTY Keyboard"
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Works inside WhatsApp, Instagram, Gmail &amp; Chrome with 1-tap Voice/QWERTY toggle and inline Agent Mode."
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnEnableIme"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#10B981"
+                            android:text="1. Enable Keyboard"
+                            android:textColor="#090D16"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnPickIme"
+                            android:layout_width="0dp"
+                            android:layout_height="42dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#1E293B"
+                            android:text="2. Switch Now"
+                            android:textColor="#38BDF8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- TAB 4: SETUP & SETTINGS -->
+        <ScrollView
+            android:id="@+id/tabSetup"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Permissions &amp; Background Setup"
+                        android:textColor="#F8FAFC"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnPermSetup"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="#1E293B"
+                        android:text="1. Mic &amp; Contacts Permission"
+                        android:textColor="#38BDF8" />
+
+                    <Button
+                        android:id="@+id/btnOverlayPerm"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#1E293B"
+                        android:text="2. Allow Overlay Popup (For 'Hey Chotu' Popup)"
+                        android:textColor="#A78BFA" />
+
+                    <Button
+                        android:id="@+id/btnEnableAccessibility"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#1E293B"
+                        android:text="3. WhatsApp Auto-Send (Accessibility)"
+                        android:textColor="#10B981" />
+
+                    <Button
+                        android:id="@+id/btnStartBubble"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#1E293B"
+                        android:text="4. Launch Floating Mic Bubble"
+                        android:textColor="#F8FAFC" />
+
+                    <Button
+                        android:id="@+id/btnSetupModels"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#0EA5E9"
+                        android:text="Download Offline AI Models (Qwen3 / Hindi)"
+                        android:textColor="#FFFFFF" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_glass"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Voice &amp; Agent Preferences"
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnVoiceToggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="#1E293B"
+                        android:text="Chotu-TTS Voice: af_heart"
+                        android:textColor="#38BDF8" />
+
+                    <CheckBox
+                        android:id="@+id/cbAutoSend"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:checked="true"
+                        android:text="WhatsApp Auto-Send via Accessibility"
+                        android:textColor="#CBD5E1"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/cbWisprClean"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Wispr Flow Smart Punctuation &amp; Cleanup"
+                        android:textColor="#CBD5E1"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Realme/Oppo/OnePlus Tip: Enable 'Allow background activity' in App Info → Battery usage so 'Hey Chotu' stays active even when locked."
+                        android:textColor="#94A3B8"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- Sleek Bottom Navigation Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="60dp"
+        android:background="#0D1320"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp">
 
-        <EditText
-            android:id="@+id/etCommand"
+        <TextView
+            android:id="@+id/navAssistant"
             android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="#161B22"
-            android:hint="Speak or type command..."
-            android:imeOptions="actionSend"
-            android:inputType="text"
-            android:paddingHorizontal="12dp"
-            android:textColor="#F0F6FC"
-            android:textColorHint="#8B949E"
-            android:textSize="14sp" />
+            android:gravity="center"
+            android:text="🎙\nAssistant"
+            android:textColor="#38BDF8"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnSendText"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="48dp"
-            android:layout_height="46dp"
-            android:layout_marginEnd="6dp"
-            android:backgroundTint="#21262D"
-            android:text="➤"
-            android:textColor="#00D4FF"
-            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/navGallery"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="✨\nGallery"
+            android:textColor="#64748B"
+            android:textSize="11sp" />
 
-        <Button
-            android:id="@+id/btnMainMic"
-            android:layout_width="64dp"
-            android:layout_height="48dp"
-            android:backgroundTint="#00D4FF"
-            android:text="🎙"
-            android:textColor="#0D1117"
-            android:textSize="18sp" />
+        <TextView
+            android:id="@+id/navScribe"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="✍\nScribe"
+            android:textColor="#64748B"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/navSetup"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="⚙\nSetup"
+            android:textColor="#64748B"
+            android:textSize="11sp" />
     </LinearLayout>
 
 </LinearLayout>

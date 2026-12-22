@@ -115,7 +115,7 @@ class VoiceKeyboardService : InputMethodService() {
             if (sm.isListening) sm.stopListening() else {
                 tvTranscript?.setTextColor(Color.parseColor("#00D4FF"))
                 tvTranscript?.text = if (isAgentMode) "Listening for command..." else "Listening offline..."
-                sm.startListening(currentLang, useSystemEngine = prefs.useSystemSpeech)
+                sm.startListening(currentLang, sttMode = prefs.sttMode)
             }
         }
 

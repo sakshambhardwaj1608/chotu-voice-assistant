@@ -1,13 +1,13 @@
-# Chotu AI Agent v2.2.0 (100% Standalone Offline)
+# Chotu AI Agent v3.0.0 (Hey Chotu Wake Word + Google AI Edge Gallery)
 
-Ultra-lightweight offline Android AI Assistant + Hybrid Wispr-Flow Voice & QWERTY Keyboard powered by **KingNish/Chotu-TTS-v0.3** (`0.97 MB` ONNX) and **Vosk Indian English Offline STT** (`37 MB`, zero Google dependency).
+Modern Android AI Assistant + Background **"Hey Chotu"** Wake Word + **Google AI Edge LiteRT-LM (`0.16.1`)** + **Chotu-TTS v0.3** (`0.97 MB` ONNX) + **Wispr-Flow Voice & QWERTY Keyboard**.
 
 ## Download APK Directly on Your Phone
-- **[chotu-ai-arm64.apk (49 MB) — Recommended for Modern Realme/Oppo/OnePlus/Vivo/Samsung/Xiaomi](https://raw.githubusercontent.com/sakshambhardwaj1608/chotu-voice-assistant/main/apk/chotu-ai-arm64.apk)**
-- **[chotu-ai-universal.apk (79 MB) — All Android 6.0+ Devices (32-bit & 64-bit)](https://raw.githubusercontent.com/sakshambhardwaj1608/chotu-voice-assistant/main/apk/chotu-ai-universal.apk)**
+- **[chotu-ai-arm64.apk (62 MB) — Recommended for Modern Realme/Oppo/OnePlus/Vivo/Samsung/Xiaomi](https://raw.githubusercontent.com/sakshambhardwaj1608/chotu-voice-assistant/main/apk/chotu-ai-arm64.apk)**
+- **[chotu-ai-armv7.apk (53 MB) — For 32-bit Android Devices](https://raw.githubusercontent.com/sakshambhardwaj1608/chotu-voice-assistant/main/apk/chotu-ai-armv7.apk)**
 
-## What's Fixed in v2.2.0
-- **100% Offline Standalone Speech-to-Text (`VoskModelManager` + `OfflineSpeechManager`)**: Works directly via `AudioRecord` with bundled Indian English model (`vosk-model-small-en-in-0.4`) — works even in Airplane Mode and on Realme/Oppo/OnePlus/Vivo phones without needing Google Speech offline packs!
-- **1-Tap Offline Hindi STT**: Download `vosk-model-small-hi-0.22` (`~44 MB`) directly inside **Models ⚙**.
-- **Chotu-TTS v0.3 Audio Fix**: Uses `AudioAttributes.USAGE_MEDIA`, blocking PCM write, buffer drain, and instant System TTS fallback if needed, with live audio status in chat log.
-- **Hybrid Wispr-Flow + QWERTY Keyboard**: Instant dictation cleanup (`✨ Fix Text`), Quick Replies, 1-tap `⌨ Keys` toggle, and inline `🤖 Agent` mode.
+## What's New in v3.0.0
+- **Always-On Background `"Hey Chotu"` Wake Service (`ChotuWakeService`) + Google-Assistant Popup (`WakeAssistantActivity`)**: Toggle `"Hey Chotu"` ON in the top header. Runs in background with <3% CPU via Vosk keyword spotting and pops up over any app when you say *"Hey Chotu"*.
+- **Smart Auto Voice Recognition + Phonetic Normalizer**: Uses high-accuracy System/Google Speech with seamless **Offline Vosk** fallback, plus fixes Indian-English speech quirks (*"open flash light"*, *"open what's up"*, *"hey chotu ..."*).
+- **Google AI Edge Gallery System (`LiteRtAgentEngine`)**: Integrated `com.google.ai.edge.litertlm:litertlm-android:0.16.1` with `@Tool` Mobile Actions (`openApp`, `toggleFlashlight`, `sendWhatsAppMessage`, `webSearch`, `saveNote`, `getBatteryLevel`), 1-tap **Qwen3-0.6B** download, **Prompt Lab**, and **Audio Scribe**.
+- **Modern Material 3 Dark Glassmorphic UI**: 4 clean tabs (`Assistant` | `Gallery` | `Scribe` | `Setup`) with pulsing voice orb and chat bubbles.

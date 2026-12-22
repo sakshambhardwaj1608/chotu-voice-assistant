@@ -68,6 +68,18 @@ class ChotuAgentAndWisprTest {
     }
 
     @Test
+    fun testPhoneticSpeechNormalizationAndWakeWord() {
+        val flash = ChotuAgentBrain.process("Hey Chotu open flash light")
+        assertEquals(AgentAction.ToggleFlashlight(true), flash.action)
+
+        val waOpen = ChotuAgentBrain.process("ok chotu open what's up")
+        assertEquals(AgentAction.OpenApp("WhatsApp"), waOpen.action)
+
+        val flashOff = ChotuAgentBrain.process("flashlight band karo")
+        assertEquals(AgentAction.ToggleFlashlight(false), flashOff.action)
+    }
+
+    @Test
     fun testWisprFlowTextCleanup() {
         val raw = "uh hello manu comma can you umm send the report full stop new line how are you"
         val cleaned = WisprTextCleaner.clean(raw, smartCleanup = true)

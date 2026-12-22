@@ -3,9 +3,17 @@
         <item name="colorPrimary">@color/accent_cyan</item>
         <item name="colorOnPrimary">@color/bg_dark</item>
         <item name="colorSecondary">@color/accent_emerald</item>
-        <item name="android:colorBackground">@color/bg_dark</item>
-        <item name="colorSurface">@color/surface_dark</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:colorBackground">#090D16</item>
+        <item name="colorSurface">#121826</item>
+        <item name="android:statusBarColor">#090D16</item>
+        <item name="android:navigationBarColor">#0D1320</item>
+    </style>
+
+    <style name="Theme.ChotuOverlay" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.chotu.agent.R
+import com.chotu.agent.llm.LiteRtAgentEngine
 import com.chotu.agent.stt.VoskModelManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,13 +36,29 @@ class ModelManagerActivity : AppCompatActivity() {
         val availGb = memInfo.availMem / (1024.0 * 1024.0 * 1024.0)
         tvRam.text = String.format("Device RAM: %.1f GB total (%.1f GB free)", totalGb, availGb)
 
+        val liteRt = LiteRtAgentEngine(this)
+        val btnQwen = findViewById<Button>(R.id.btnDownloadQwen)
+        val pbQwen = findViewById<ProgressBar>(R.id.pbQwen)
+
+        if (liteRt.isModelDownloaded()) {
+            btnQwen.text = "Qwen3-0.6B Downloaded ✓"
+        }
+
+        btnQwen.setOnClickListener {
+            downloadFile(
+                url = LiteRtAgentEngine.QWEN3_URL,
+                dest = liteRt.modelFile(),
+                button = btnQwen,
+                progressBar = pbQwen,
+                doneLabel = "Qwen3-0.6B Downloaded ✓"
+            )
+        }
+
         val btnHindi = findViewById<Button>(R.id.btnDownloadWhisper)
         val pbHindi = findViewById<ProgressBar>(R.id.pbWhisper)
-
         if (VoskModelManager.isHindiDownloaded(this)) {
             btnHindi.text = "Offline Hindi STT Active ✓"
         }
-
         btnHindi.setOnClickListener {
             downloadAndUnzipVoskHindi(btnHindi, pbHindi)
         }
@@ -51,6 +68,75 @@ class ModelManagerActivity : AppCompatActivity() {
                 startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
             } catch (_: Exception) {
                 startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+        }
+    }
+
+    private fun downloadFile(
+        url: String,
+        dest: File,
+        button: Button,
+        progressBar: ProgressBar,
+        doneLabel: String
+    ) {
+        button.isEnabled = false
+        progressBar.visibility = View.VISIBLE
+        progressBar.isIndeterminate = false
+        progressBar.progress = 0
+
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                try {
+                    val tmp = File(dest.parentFile, "${dest.name}.part")
+                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 20_000
+                        readTimeout = 45_000
+                    }
+                    conn.connect()
+                    if (conn.responseCode !in 200..299) {
+                        return@withContext Result.failure<Unit>(RuntimeException("HTTP ${conn.responseCode}"))
+                    }
+                    val total = conn.contentLengthLong
+                    conn.inputStream.use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(32 * 1024)
+                            var downloaded = 0L
+                            var read = input.read(buf)
+                            while (read != -1) {
+                                out.write(buf, 0, read)
+                                downloaded += read
+                                if (total > 0) {
+                                    val pct = ((downloaded * 100L) / total).toInt()
+                                    withContext(Dispatchers.Main) {
+                                        progressBar.progress = pct
+                                        button.text = "Downloading... $pct% (${downloaded / (1024 * 1024)} MB)"
+                                    }
+                                }
+                                read = input.read(buf)
+                            }
+                        }
+                    }
+                    if (dest.exists()) dest.delete()
+                    tmp.renameTo(dest)
+                    Result.success(Unit)
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+            }
+
+            progressBar.visibility = View.GONE
+            if (res.isSuccess) {
+                button.text = doneLabel
+                Toast.makeText(this@ModelManagerActivity, "$doneLabel!", Toast.LENGTH_SHORT).show()
+            } else {
+                button.isEnabled = true
+                button.text = "Retry Download"
+                Toast.makeText(
+                    this@ModelManagerActivity,
+                    "Failed: ${res.exceptionOrNull()?.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }

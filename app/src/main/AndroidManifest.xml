@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -49,6 +50,9 @@
         android:theme="@style/Theme.ChotuAgent"
         tools:targetApi="34">
 
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
@@ -64,10 +68,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Translucent Google-Assistant Style Wake Popup Overlay -->
+        <activity
+            android:name=".ui.WakeAssistantActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ChotuOverlay" />
+
         <activity
             android:name=".ui.ModelManagerActivity"
             android:exported="false"
-            android:label="Offline AI Models" />
+            android:label="AI Edge Models" />
 
         <activity
             android:name=".ui.NotesActivity"
@@ -101,6 +114,12 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Always-On Background "Hey Chotu" Wake Word Service -->
+        <service
+            android:name=".wake.ChotuWakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- Floating Quick Assistant Bubble -->
         <service

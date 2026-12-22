@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0D1117">
+    android:background="#090D16">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -13,8 +13,8 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Offline AI Model Manager"
-            android:textColor="#F0F6FC"
+            android:text="AI Edge Model Hub"
+            android:textColor="#F8FAFC"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -24,22 +24,22 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="Detecting RAM..."
-            android:textColor="#00D4FF"
+            android:textColor="#38BDF8"
             android:textSize="13sp" />
 
-        <!-- Built-in Chotu TTS Card -->
+        <!-- Built-in Chotu TTS + Vosk EN-IN -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="#161B22"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_glass"
             android:orientation="vertical"
             android:padding="14dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Chotu-TTS v0.3 (INT8 ONNX)"
+                android:text="Bundled Core Engines ✓"
                 android:textColor="#10B981"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -48,33 +48,25 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="0.97 MB • Bundled Offline Voice Output • 5ms TTFA"
-                android:textColor="#8B949E"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Status: Active &amp; Ready ✓"
-                android:textColor="#F0F6FC"
+                android:text="• Chotu-TTS v0.3 (0.97 MB ONNX) — Active\n• Vosk Indian English Wake &amp; Offline STT (37 MB) — Active"
+                android:textColor="#CBD5E1"
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Built-in Vosk Indian English STT Card -->
+        <!-- Google AI Edge LiteRT-LM Qwen3-0.6B -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="#161B22"
+            android:background="@drawable/bg_card_glass"
             android:orientation="vertical"
             android:padding="14dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Vosk Indian English STT (Offline)"
-                android:textColor="#10B981"
+                android:text="Qwen3-0.6B (Google LiteRT-LM)"
+                android:textColor="#A78BFA"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -82,25 +74,35 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="37 MB • Bundled • Works 100% offline with zero Google dependency"
-                android:textColor="#8B949E"
-                android:textSize="13sp" />
+                android:text="~328 MB • Powers offline AI Chat, Tool Calling &amp; Prompt Lab (Same runtime as Google AI Edge Gallery)"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
 
-            <TextView
+            <ProgressBar
+                android:id="@+id/pbQwen"
+                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Status: Active &amp; Ready ✓"
-                android:textColor="#F0F6FC"
-                android:textSize="13sp" />
+                android:layout_marginTop="8dp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnDownloadQwen"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#7C3AED"
+                android:text="Download Qwen3-0.6B (.litertlm)"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Optional Vosk Hindi Offline STT Card -->
+        <!-- Optional Vosk Hindi Offline STT -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="#161B22"
+            android:background="@drawable/bg_card_glass"
             android:orientation="vertical"
             android:padding="14dp">
 
@@ -108,7 +110,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Vosk Hindi Offline STT (हिन्दी)"
-                android:textColor="#F0F6FC"
+                android:textColor="#F8FAFC"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -116,9 +118,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="~44 MB • Enables 100% offline Hindi Devanagari voice typing &amp; commands"
-                android:textColor="#8B949E"
-                android:textSize="13sp" />
+                android:text="~44 MB • Enables 100% offline Hindi voice typing without internet"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
 
             <ProgressBar
                 android:id="@+id/pbWhisper"
@@ -133,20 +135,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginTop="10dp"
-                android:backgroundTint="#00D4FF"
+                android:backgroundTint="#0EA5E9"
                 android:text="Download Offline Hindi STT (~44 MB)"
-                android:textColor="#0D1117"
+                android:textColor="#FFFFFF"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <Button
             android:id="@+id/btnOpenAndroidOfflinePacks"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
             android:layout_marginTop="16dp"
-            android:backgroundTint="#21262D"
-            android:text="Open Android System Speech Settings"
-            android:textColor="#00D4FF" />
+            android:backgroundTint="#1E293B"
+            android:text="Open System Speech Settings"
+            android:textColor="#38BDF8" />
 
     </LinearLayout>
 </ScrollView>
