@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#0D1117"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Live Partial Transcript / Status Bar -->
+    <TextView
+        android:id="@+id/tvLiveTranscript"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#161B22"
+        android:ellipsize="start"
+        android:maxLines="2"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:text="Tap Mic to speak (Wispr Flow mode)"
+        android:textColor="#8B949E"
+        android:textSize="13sp" />
+
+    <!-- Mode Pills Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnLangToggle"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:backgroundTint="#21262D"
+            android:text="Lang: EN-IN"
+            android:textColor="#00D4FF"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnAgentMode"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:backgroundTint="#21262D"
+            android:text="Mode: Type"
+            android:textColor="#10B981"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnSwitchIme"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:backgroundTint="#21262D"
+            android:text="Keyboard ⌨"
+            android:textColor="#F0F6FC"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Big Wispr-Flow Mic Button -->
+    <Button
+        android:id="@+id/btnKeyboardMic"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="#00D4FF"
+        android:text="🎙  TAP TO SPEAK"
+        android:textColor="#0D1117"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <!-- Bottom Quick Controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnComma"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="44dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="#21262D"
+            android:text=","
+            android:textColor="#F0F6FC" />
+
+        <Button
+            android:id="@+id/btnPeriod"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="44dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="#21262D"
+            android:text="."
+            android:textColor="#F0F6FC" />
+
+        <Button
+            android:id="@+id/btnSpace"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:backgroundTint="#21262D"
+            android:text="SPACE"
+            android:textColor="#8B949E"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnBackspace"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="56dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="#21262D"
+            android:text="⌫"
+            android:textColor="#F0F6FC" />
+
+        <Button
+            android:id="@+id/btnEnter"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="64dp"
+            android:layout_height="40dp"
+            android:backgroundTint="#10B981"
+            android:text="↵"
+            android:textColor="#0D1117"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</LinearLayout>

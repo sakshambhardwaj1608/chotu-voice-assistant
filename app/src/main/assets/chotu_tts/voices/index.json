@@ -1,0 +1,50 @@
+{
+  "af_heart": {
+    "id": 0,
+    "file": "af_heart.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "af_bella": {
+    "id": 1,
+    "file": "af_bella.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "af_nicole": {
+    "id": 2,
+    "file": "af_nicole.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "am_adam": {
+    "id": 3,
+    "file": "am_adam.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "am_fenrir": {
+    "id": 4,
+    "file": "am_fenrir.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "am_michael": {
+    "id": 5,
+    "file": "am_michael.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "bf_emma": {
+    "id": 6,
+    "file": "bf_emma.bin",
+    "dim": 224,
+    "bytes": 896
+  },
+  "bm_lewis": {
+    "id": 7,
+    "file": "bm_lewis.bin",
+    "dim": 224,
+    "bytes": 896
+  }
+}

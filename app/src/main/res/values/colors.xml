@@ -1,0 +1,11 @@
+<resources>
+    <color name="bg_dark">#0D1117</color>
+    <color name="surface_dark">#161B22</color>
+    <color name="surface_elevated">#21262D</color>
+    <color name="accent_cyan">#00D4FF</color>
+    <color name="accent_emerald">#10B981</color>
+    <color name="accent_purple">#8B5CF6</color>
+    <color name="text_primary">#F0F6FC</color>
+    <color name="text_secondary">#8B949E</color>
+    <color name="danger_red">#EF4444</color>
+</resources>

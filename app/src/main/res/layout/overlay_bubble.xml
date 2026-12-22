@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/ic_launcher_background"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/ivBubbleMic"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:contentDescription="Speak to Chotu AI"
+        android:src="@drawable/ic_mic" />
+
+    <TextView
+        android:id="@+id/tvBubbleStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:maxWidth="180dp"
+        android:singleLine="true"
+        android:text="Chotu"
+        android:textColor="#00D4FF"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</LinearLayout>
