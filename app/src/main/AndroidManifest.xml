@@ -10,13 +10,22 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.apps.maps" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -33,12 +42,13 @@
     <application
         android:name=".ChotuApplication"
         android:allowBackup="true"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.ChotuAgent"
-        tools:targetApi="35">
+        tools:targetApi="34">
 
         <activity
             android:name=".ui.MainActivity"
@@ -60,7 +70,12 @@
             android:exported="false"
             android:label="Offline AI Models" />
 
-        <!-- Wispr-Flow Style Offline Voice Keyboard -->
+        <activity
+            android:name=".ui.NotesActivity"
+            android:exported="false"
+            android:label="Offline Notes &amp; Tasks" />
+
+        <!-- Wispr-Flow Style Offline Voice + QWERTY Keyboard -->
         <service
             android:name=".ime.VoiceKeyboardService"
             android:exported="true"
@@ -74,7 +89,7 @@
                 android:resource="@xml/method" />
         </service>
 
-        <!-- Accessibility Agent for WhatsApp Auto-Send & App Automation -->
+        <!-- Accessibility Agent for WhatsApp Auto-Send & Automation -->
         <service
             android:name=".agent.ChotuAccessibilityService"
             android:exported="true"
@@ -93,6 +108,18 @@
             android:name=".overlay.AssistantOverlayService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Quick Settings Notification Shade Tile -->
+        <service
+            android:name=".agent.ChotuQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic"
+            android:label="Chotu AI"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
     </application>
 </manifest>

@@ -1,6 +1,7 @@
 package com.chotu.agent.agent
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -8,8 +9,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * AccessibilityService that enables hands-free WhatsApp Auto-Send when triggered by Chotu AI.
- * It only clicks Send when a fresh user-initiated WhatsApp command is queued (20s timeout).
+ * AccessibilityService enabling:
+ * - Hands-free WhatsApp Auto-Send when queued by Chotu AI
+ * - Global navigation actions (Back, Home, Recents, Screenshot)
+ * - Reading visible screen text on demand
  */
 class ChotuAccessibilityService : AccessibilityService() {
 
@@ -35,6 +38,32 @@ class ChotuAccessibilityService : AccessibilityService() {
         fun clearPending() {
             pendingMessage = null
             pendingTimestampMs = 0L
+        }
+
+        fun performGlobalActionSafe(actionId: Int): Boolean {
+            val svc = instance ?: return false
+            return svc.performGlobalAction(actionId)
+        }
+
+        fun readVisibleScreenText(): String? {
+            val svc = instance ?: return null
+            val root = svc.rootInActiveWindow ?: return null
+            val sb = StringBuilder()
+            collectText(root, sb, 0)
+            return sb.toString().trim().take(600).ifEmpty { null }
+        }
+
+        private fun collectText(node: AccessibilityNodeInfo, sb: StringBuilder, depth: Int) {
+            if (depth > 15 || sb.length > 600) return
+            val txt = node.text?.toString()?.trim()
+            if (!txt.isNullOrEmpty() && txt.length > 1) {
+                if (sb.isNotEmpty()) sb.append(". ")
+                sb.append(txt)
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                collectText(child, sb, depth + 1)
+            }
         }
     }
 
@@ -72,7 +101,6 @@ class ChotuAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now - lastAutoClickMs < 1200L) return
 
-        // Verify WhatsApp input box actually contains text before tapping send
         val entryNodes = root.findAccessibilityNodeInfosByViewId("$pkg:id/entry")
         val hasDraftText = entryNodes.any { node ->
             val txt = node.text?.toString()?.trim().orEmpty()

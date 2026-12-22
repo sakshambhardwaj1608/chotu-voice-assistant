@@ -22,7 +22,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chotu AI Agent"
+                android:text="Chotu AI v2.0"
                 android:textColor="#F0F6FC"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -30,10 +30,21 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chotu-TTS v0.3 • Wispr Voice Keyboard • Offline Agent"
+                android:text="Chotu-TTS v0.3 • Wispr Keyboard • Offline Agent"
                 android:textColor="#00D4FF"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/btnNotes"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:backgroundTint="#21262D"
+            android:text="Notes 📝"
+            android:textColor="#10B981"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnModels"
@@ -238,28 +249,39 @@
                         android:layout_height="32dp"
                         android:layout_marginEnd="6dp"
                         android:backgroundTint="#21262D"
-                        android:text="Open YouTube"
+                        android:text="YouTube Play"
                         android:textColor="#00D4FF"
                         android:textSize="11sp" />
 
                     <Button
-                        android:id="@+id/chipSearch"
+                        android:id="@+id/chipMaps"
                         style="?android:attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         android:layout_marginEnd="6dp"
                         android:backgroundTint="#21262D"
-                        android:text="Search Weather"
+                        android:text="Maps Nearby"
                         android:textColor="#8B5CF6"
                         android:textSize="11sp" />
 
                     <Button
-                        android:id="@+id/chipTime"
+                        android:id="@+id/chipNote"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="#21262D"
+                        android:text="Save Note"
+                        android:textColor="#F59E0B"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/chipBattery"
                         style="?android:attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         android:backgroundTint="#21262D"
-                        android:text="Time kya hua?"
+                        android:text="Battery %"
                         android:textColor="#F0F6FC"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -273,9 +295,9 @@
                 android:layout_marginTop="10dp"
                 android:background="#161B22"
                 android:lineSpacingExtra="4dp"
-                android:minHeight="160dp"
+                android:minHeight="150dp"
                 android:padding="12dp"
-                android:text="Chotu AI ready! Speak or type a command below.\nTry: 'Manu ko WhatsApp pe message bhej Hello bhai'\nOr enable Chotu Voice Keyboard for Wispr Flow voice typing in any app."
+                android:text="Chotu AI v2.0 ready! Speak or type any command:\n• 'Manu ko WhatsApp pe message bhej Hello'\n• 'YouTube pe lo-fi music chalao'\n• 'Maps pe nearest petrol pump dikhao'\n• 'Note likho kal meeting hai'\n• '1200 ka 18 percent kitna hota hai'\n• 'Battery kitni hai' / 'Flashlight on karo'"
                 android:textColor="#F0F6FC"
                 android:textSize="13sp" />
 

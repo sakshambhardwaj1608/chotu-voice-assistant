@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -42,12 +41,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnVoiceToggle: Button
     private lateinit var btnMainLang: Button
     private lateinit var btnEnableAccessibility: Button
+    private lateinit var btnPermSetup: Button
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         val micGranted = results[Manifest.permission.RECORD_AUDIO] == true
         appendLog("System", if (micGranted) "Permissions granted ✓" else "Mic permission is required for voice.")
+        refreshStatusBadges()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,18 +65,15 @@ class MainActivity : AppCompatActivity() {
         btnVoiceToggle = findViewById(R.id.btnVoiceToggle)
         btnMainLang = findViewById(R.id.btnMainLang)
         btnEnableAccessibility = findViewById(R.id.btnEnableAccessibility)
+        btnPermSetup = findViewById(R.id.btnPermSetup)
 
         val cbAutoSend = findViewById<CheckBox>(R.id.cbAutoSend)
         val cbWisprClean = findViewById<CheckBox>(R.id.cbWisprClean)
         cbAutoSend.isChecked = prefs.whatsappAutoSend
         cbWisprClean.isChecked = prefs.wisprCleanupEnabled
 
-        cbAutoSend.setOnCheckedChangeListener { _, checked ->
-            prefs.whatsappAutoSend = checked
-        }
-        cbWisprClean.setOnCheckedChangeListener { _, checked ->
-            prefs.wisprCleanupEnabled = checked
-        }
+        cbAutoSend.setOnCheckedChangeListener { _, checked -> prefs.whatsappAutoSend = checked }
+        cbWisprClean.setOnCheckedChangeListener { _, checked -> prefs.wisprCleanupEnabled = checked }
 
         updateVoiceLabel()
         updateLangLabel()
@@ -91,9 +89,7 @@ class MainActivity : AppCompatActivity() {
                 runAgentCommand(raw)
             },
             onRmsChanged = {},
-            onError = { err ->
-                appendLog("Mic", err)
-            },
+            onError = { err -> appendLog("Mic", err) },
             onStateChanged = { listening ->
                 if (listening) {
                     btnMainMic.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
@@ -105,15 +101,13 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        findViewById<Button>(R.id.btnPermSetup).setOnClickListener {
-            requestCorePermissions()
-        }
+        btnPermSetup.setOnClickListener { requestCorePermissions() }
 
         findViewById<Button>(R.id.btnEnableIme).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
             Toast.makeText(
                 this,
-                "Enable 'Chotu Voice Keyboard (Wispr Flow)', then switch to it in any text box.",
+                "Enable 'Chotu Voice Keyboard (Wispr Flow)', then switch to it in any app.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -129,24 +123,20 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnStartBubble).setOnClickListener {
             if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             } else {
                 val svc = Intent(this, AssistantOverlayService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(svc)
-                } else {
-                    startService(svc)
-                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
                 appendLog("System", "Floating Chotu Bubble started ✓")
             }
         }
 
         findViewById<Button>(R.id.btnModels).setOnClickListener {
             startActivity(Intent(this, ModelManagerActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.btnNotes).setOnClickListener {
+            startActivity(Intent(this, NotesActivity::class.java))
         }
 
         btnVoiceToggle.setOnClickListener {
@@ -196,27 +186,25 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val sm = speechManager ?: return@setOnClickListener
-            if (sm.isListening) {
-                sm.stopListening()
-            } else {
-                sm.startListening(prefs.speechLang)
-            }
+            if (sm.isListening) sm.stopListening() else sm.startListening(prefs.speechLang)
         }
 
         findViewById<Button>(R.id.chipWa).setOnClickListener {
             runAgentCommand("Manu ko WhatsApp pe message bhej Hello bhai, kya haal hai")
         }
         findViewById<Button>(R.id.chipYt).setOnClickListener {
-            runAgentCommand("Open YouTube")
+            runAgentCommand("YouTube pe lo-fi music chalao")
         }
-        findViewById<Button>(R.id.chipSearch).setOnClickListener {
-            runAgentCommand("Search weather today on Google")
+        findViewById<Button>(R.id.chipMaps).setOnClickListener {
+            runAgentCommand("Maps pe nearest petrol pump dikhao")
         }
-        findViewById<Button>(R.id.chipTime).setOnClickListener {
-            runAgentCommand("What time is it")
+        findViewById<Button>(R.id.chipNote).setOnClickListener {
+            runAgentCommand("Note likho call Manu at 5 pm")
+        }
+        findViewById<Button>(R.id.chipBattery).setOnClickListener {
+            runAgentCommand("Battery kitni hai")
         }
 
-        // If launched as System Assistant (ACTION_ASSIST), immediately start listening
         if (intent?.action == Intent.ACTION_ASSIST) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED
@@ -228,39 +216,47 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val accActive = ChotuAccessibilityService.isEnabled()
-        btnEnableAccessibility.text = if (accActive) "3. WhatsApp Agent ✓" else "3. WhatsApp Agent"
+        refreshStatusBadges()
+    }
+
+    private fun refreshStatusBadges() {
+        val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        btnPermSetup.text = if (micOk) "1. Permissions ✓" else "1. Permissions"
+        btnEnableAccessibility.text = if (ChotuAccessibilityService.isEnabled()) "3. WhatsApp Agent ✓" else "3. WhatsApp Agent"
     }
 
     private fun runAgentCommand(raw: String) {
         appendLog("You", raw)
         val result = ChotuAgentBrain.process(raw)
         val execDetails = executor.execute(result.action, prefs.whatsappAutoSend)
-        val display = if (execDetails != null) "${result.replyText} ($execDetails)" else result.replyText
+        val speechResponse = if (execDetails != null && (result.action is com.chotu.agent.agent.AgentAction.CheckBattery || result.action is com.chotu.agent.agent.AgentAction.ScreenAction)) {
+            execDetails
+        } else {
+            result.replyText
+        }
+        val display = if (execDetails != null && execDetails != speechResponse) "$speechResponse ($execDetails)" else speechResponse
         appendLog("Chotu", display)
         if (prefs.autoSpeakReplies) {
-            (application as ChotuApplication).ttsManager.speak(
-                result.replyText,
-                prefs.selectedVoice,
-                result.replyIsHindi
-            )
+            (application as ChotuApplication).ttsManager.speak(speechResponse, prefs.selectedVoice, result.replyIsHindi)
         }
     }
 
     private fun appendLog(who: String, text: String) {
         val current = tvChatLog.text.toString()
-        val updated = "$current\n\n[$who] $text"
-        tvChatLog.text = updated
+        tvChatLog.text = "$current\n\n[$who] $text"
         scrollLog.post { scrollLog.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun requestCorePermissions() {
-        val needed = arrayOf(
+        val list = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE
         )
-        permissionLauncher.launch(needed)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            list.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permissionLauncher.launch(list.toTypedArray())
     }
 
     private fun updateVoiceLabel() {

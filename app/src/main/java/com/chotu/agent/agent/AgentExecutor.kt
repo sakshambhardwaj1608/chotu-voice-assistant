@@ -1,37 +1,56 @@
 package com.chotu.agent.agent
 
+import android.accessibilityservice.AccessibilityService
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
+import com.chotu.agent.data.NotesStorage
+import com.chotu.agent.ui.NotesActivity
 import java.net.URLEncoder
 import java.util.Locale
 
-/**
- * Executes AgentActions on Android:
- * - Resolves contacts and launches WhatsApp (with Accessibility auto-send queue)
- * - Fuzzy matches installed app names and launches them
- * - Opens URLs / Web Searches
- * - Calls, Alarms, Timers, Settings, Flashlight
- */
 class AgentExecutor(private val context: Context) {
 
     fun execute(action: AgentAction, whatsappAutoSend: Boolean): String? {
         return when (action) {
             is AgentAction.SendWhatsApp -> executeWhatsApp(action.contactName, action.message, whatsappAutoSend)
+            is AgentAction.SendSms -> executeSms(action.contactName, action.message)
             is AgentAction.OpenApp -> executeOpenApp(action.appQuery)
             is AgentAction.WebSearch -> executeWebSearch(action.query)
+            is AgentAction.YouTubeSearch -> executeYouTubeSearch(action.query)
+            is AgentAction.MapsNavigate -> executeMaps(action.destination)
             is AgentAction.OpenUrl -> executeOpenUrl(action.url)
             is AgentAction.MakeCall -> executeCall(action.contactName)
             is AgentAction.SetAlarm -> executeAlarm(action.hour, action.minute, action.label)
             is AgentAction.SetTimer -> executeTimer(action.seconds, action.label)
             is AgentAction.ToggleFlashlight -> executeFlashlight(action.enable)
+            is AgentAction.AdjustVolume -> executeVolume(action.direction)
+            is AgentAction.MediaControl -> executeMedia(action.command)
+            is AgentAction.OpenCamera -> executeCamera(action.selfie)
+            is AgentAction.SaveNote -> {
+                NotesStorage.addNote(context, action.text)
+                "Saved to Offline Notes."
+            }
+            is AgentAction.OpenNotes -> {
+                context.startActivity(Intent(context, NotesActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                "Opened Notes."
+            }
+            is AgentAction.CheckBattery -> executeBatteryCheck()
+            is AgentAction.ScreenAction -> executeScreenAction(action.type)
             is AgentAction.OpenSettings -> executeSettings(action.section)
             is AgentAction.SpeakReply -> null
         }
@@ -59,7 +78,6 @@ class AgentExecutor(private val context: Context) {
                     "WhatsApp message queued for $contactName."
                 }
             } else {
-                // Fallback: share text to WhatsApp picker if contact number wasn't found
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, message)
@@ -67,11 +85,124 @@ class AgentExecutor(private val context: Context) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
-                "Contact '$contactName' not found in phonebook. Opened WhatsApp picker so you can select them."
+                "Contact '$contactName' not found in phonebook. Opened WhatsApp picker."
             }
         } catch (e: Exception) {
             Log.e("AgentExecutor", "WhatsApp launch error", e)
             "Could not open WhatsApp: ${e.message}"
+        }
+    }
+
+    private fun executeSms(contactName: String, message: String): String {
+        val phone = lookupContactPhone(contactName).orEmpty()
+        return try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
+                putExtra("sms_body", message)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            "Opened SMS to $contactName."
+        } catch (e: Exception) {
+            "Could not open SMS app: ${e.message}"
+        }
+    }
+
+    private fun executeYouTubeSearch(query: String): String {
+        return try {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            "Searching YouTube for $query."
+        } catch (e: Exception) {
+            "Could not open YouTube: ${e.message}"
+        }
+    }
+
+    private fun executeMaps(destination: String): String {
+        return try {
+            val encoded = URLEncoder.encode(destination, "UTF-8")
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$encoded")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            "Navigating to $destination."
+        } catch (_: Exception) {
+            val encoded = URLEncoder.encode(destination, "UTF-8")
+            executeOpenUrl("https://maps.google.com/?q=$encoded")
+        }
+    }
+
+    private fun executeVolume(direction: String): String {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        when (direction) {
+            "up" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            "down" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            "mute" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
+        }
+        return "Volume updated ($direction)."
+    }
+
+    private fun executeMedia(command: String): String {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val code = when (command) {
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        return "Media $command sent."
+    }
+
+    private fun executeCamera(selfie: Boolean): String {
+        return try {
+            val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
+                if (selfie) putExtra("android.intent.extras.CAMERA_FACING", 1)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            "Camera opened."
+        } catch (e: Exception) {
+            "Could not open camera: ${e.message}"
+        }
+    }
+
+    private fun executeBatteryCheck(): String {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return "Battery is at $pct%."
+    }
+
+    private fun executeScreenAction(type: String): String {
+        if (!ChotuAccessibilityService.isEnabled()) {
+            return "Enable Chotu Accessibility Service first for screen actions."
+        }
+        return when (type) {
+            "back" -> {
+                ChotuAccessibilityService.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_BACK)
+                "Went back."
+            }
+            "home" -> {
+                ChotuAccessibilityService.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_HOME)
+                "Went home."
+            }
+            "recents" -> {
+                ChotuAccessibilityService.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_RECENTS)
+                "Opened recent apps."
+            }
+            "screenshot" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ChotuAccessibilityService.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+                    "Screenshot taken."
+                } else {
+                    "Screenshot requires Android 9+."
+                }
+            }
+            "read" -> ChotuAccessibilityService.readVisibleScreenText() ?: "No readable text on screen."
+            else -> "Done."
         }
     }
 
@@ -81,8 +212,7 @@ class AgentExecutor(private val context: Context) {
             try {
                 pm.getPackageInfo(pkg, 0)
                 return pkg
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) {}
         }
         return null
     }
@@ -94,13 +224,8 @@ class AgentExecutor(private val context: Context) {
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                 ContactsContract.CommonDataKinds.Phone.NUMBER
             )
-            val cursor = cr.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                null,
-                null,
-                null
-            ) ?: return null
+            val cursor = cr.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null)
+                ?: return null
 
             val target = nameQuery.lowercase(Locale.ROOT).trim()
             var bestMatch: String? = null
@@ -126,11 +251,7 @@ class AgentExecutor(private val context: Context) {
                 }
             }
             bestMatch
-        } catch (e: SecurityException) {
-            Log.w("AgentExecutor", "Contacts permission missing", e)
-            null
-        } catch (e: Exception) {
-            Log.e("AgentExecutor", "Contact lookup failed", e)
+        } catch (_: Exception) {
             null
         }
     }
@@ -139,20 +260,17 @@ class AgentExecutor(private val context: Context) {
         val cleaned = raw.replace(Regex("""[^\d+]"""), "")
         return when {
             cleaned.startsWith("+") -> cleaned.substring(1)
-            cleaned.length == 10 -> "91$cleaned" // Default India country code if 10 digits
+            cleaned.length == 10 -> "91$cleaned"
             else -> cleaned
         }
     }
 
     private fun executeOpenApp(appQuery: String): String {
         val pm = context.packageManager
-        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
+        val launcherIntent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
         val apps = pm.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
         val target = appQuery.lowercase(Locale.ROOT).trim()
 
-        // Common Hinglish/alias map
         val alias = when (target) {
             "insta" -> "instagram"
             "yt" -> "youtube"
@@ -184,18 +302,12 @@ class AgentExecutor(private val context: Context) {
         }
 
         return if (bestPkg != null) {
-            val launch = pm.getLaunchIntentForPackage(bestPkg)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val launch = pm.getLaunchIntentForPackage(bestPkg)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             if (launch != null) {
                 context.startActivity(launch)
                 "Opened $bestLabel."
-            } else {
-                "Could not launch $bestLabel."
-            }
-        } else {
-            "App '$appQuery' was not found on this phone."
-        }
+            } else "Could not launch $bestLabel."
+        } else "App '$appQuery' not found."
     }
 
     private fun executeWebSearch(query: String): String {
@@ -214,10 +326,7 @@ class AgentExecutor(private val context: Context) {
 
     private fun executeOpenUrl(url: String): String {
         return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
             "Opened $url."
         } catch (e: Exception) {
             "Could not open URL: ${e.message}"
@@ -228,10 +337,7 @@ class AgentExecutor(private val context: Context) {
         val phone = lookupContactPhone(contactName)
         return try {
             val uri = if (phone != null) Uri.parse("tel:$phone") else Uri.parse("tel:")
-            val intent = Intent(Intent.ACTION_DIAL, uri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+            context.startActivity(Intent(Intent.ACTION_DIAL, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
             if (phone != null) "Dialing $contactName." else "Opened dialer."
         } catch (e: Exception) {
             "Failed to open dialer: ${e.message}"
@@ -272,8 +378,7 @@ class AgentExecutor(private val context: Context) {
     private fun executeFlashlight(enable: Boolean): String {
         return try {
             val camManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = camManager.cameraIdList.firstOrNull()
-                ?: return "No camera flash found."
+            val cameraId = camManager.cameraIdList.firstOrNull() ?: return "No flash found."
             camManager.setTorchMode(cameraId, enable)
             if (enable) "Flashlight is on." else "Flashlight is off."
         } catch (e: Exception) {
@@ -285,6 +390,7 @@ class AgentExecutor(private val context: Context) {
         val action = when (section) {
             "wifi" -> Settings.ACTION_WIFI_SETTINGS
             "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "wireless" -> Settings.ACTION_WIRELESS_SETTINGS
             else -> Settings.ACTION_SETTINGS
         }
         context.startActivity(Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })

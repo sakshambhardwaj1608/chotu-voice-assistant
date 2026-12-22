@@ -49,6 +49,25 @@ class ChotuAgentAndWisprTest {
     }
 
     @Test
+    fun testYouTubeMapsNotesBatteryMath() {
+        val ytPlay = ChotuAgentBrain.process("YouTube pe lo-fi music chalao")
+        assertEquals(AgentAction.YouTubeSearch("lo-fi music"), ytPlay.action)
+
+        val maps = ChotuAgentBrain.process("Maps pe nearest petrol pump dikhao")
+        assertEquals(AgentAction.MapsNavigate("nearest petrol pump"), maps.action)
+
+        val note = ChotuAgentBrain.process("Note likho call Manu at 5 pm")
+        assertEquals(AgentAction.SaveNote("call Manu at 5 pm"), note.action)
+
+        val bat = ChotuAgentBrain.process("Battery kitni hai")
+        assertEquals(AgentAction.CheckBattery, bat.action)
+
+        val pct = ChotuAgentBrain.process("1200 ka 18 percent kitna hota hai")
+        assertTrue(pct.action is AgentAction.SpeakReply)
+        assertEquals("The answer is 216.", pct.replyText)
+    }
+
+    @Test
     fun testWisprFlowTextCleanup() {
         val raw = "uh hello manu comma can you umm send the report full stop new line how are you"
         val cleaned = WisprTextCleaner.clean(raw, smartCleanup = true)

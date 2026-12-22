@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:background="#0D1117"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <!-- Live Partial Transcript / Status Bar -->
     <TextView
@@ -14,17 +14,78 @@
         android:background="#161B22"
         android:ellipsize="start"
         android:maxLines="2"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="8dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="7dp"
         android:text="Tap Mic to speak (Wispr Flow mode)"
         android:textColor="#8B949E"
         android:textSize="13sp" />
+
+    <!-- Smart Quick Replies & Text Fix Bar -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnFixText"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="5dp"
+                android:backgroundTint="#1F2937"
+                android:paddingHorizontal="10dp"
+                android:text="✨ Fix Text"
+                android:textColor="#00D4FF"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnQuickReply1"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="5dp"
+                android:backgroundTint="#21262D"
+                android:paddingHorizontal="10dp"
+                android:text="Haan, aa raha hoon"
+                android:textColor="#F0F6FC"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnQuickReply2"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="5dp"
+                android:backgroundTint="#21262D"
+                android:paddingHorizontal="10dp"
+                android:text="Call you in 5 min"
+                android:textColor="#F0F6FC"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnQuickReply3"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:backgroundTint="#21262D"
+                android:paddingHorizontal="10dp"
+                android:text="Ok 👍"
+                android:textColor="#F0F6FC"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <!-- Mode Pills Row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -32,11 +93,11 @@
             android:id="@+id/btnLangToggle"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:backgroundTint="#21262D"
-            android:text="Lang: EN-IN"
+            android:text="EN-IN"
             android:textColor="#00D4FF"
             android:textSize="11sp" />
 
@@ -44,50 +105,77 @@
             android:id="@+id/btnAgentMode"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:backgroundTint="#21262D"
-            android:text="Mode: Type"
+            android:text="Type ✍"
             android:textColor="#10B981"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnToggleQwerty"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:backgroundTint="#21262D"
+            android:text="⌨ Keys"
+            android:textColor="#F0F6FC"
             android:textSize="11sp" />
 
         <Button
             android:id="@+id/btnSwitchIme"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_weight="1"
+            android:layout_width="42dp"
+            android:layout_height="34dp"
             android:backgroundTint="#21262D"
-            android:text="Keyboard ⌨"
+            android:text="🌐"
             android:textColor="#F0F6FC"
-            android:textSize="11sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Big Wispr-Flow Mic Button -->
-    <Button
-        android:id="@+id/btnKeyboardMic"
+    <!-- Voice Panel (Default) -->
+    <LinearLayout
+        android:id="@+id/panelVoice"
         android:layout_width="match_parent"
-        android:layout_height="68dp"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#00D4FF"
-        android:text="🎙  TAP TO SPEAK"
-        android:textColor="#0D1117"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/btnKeyboardMic"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:backgroundTint="#00D4FF"
+            android:text="🎙  TAP TO SPEAK"
+            android:textColor="#0D1117"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Hybrid QWERTY Panel (Dynamically populated) -->
+    <LinearLayout
+        android:id="@+id/panelQwerty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
 
     <!-- Bottom Quick Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
 
         <Button
             android:id="@+id/btnComma"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="44dp"
-            android:layout_height="40dp"
+            android:layout_width="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:backgroundTint="#21262D"
             android:text=","
@@ -96,8 +184,8 @@
         <Button
             android:id="@+id/btnPeriod"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="44dp"
-            android:layout_height="40dp"
+            android:layout_width="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:backgroundTint="#21262D"
             android:text="."
@@ -107,7 +195,7 @@
             android:id="@+id/btnSpace"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:backgroundTint="#21262D"
@@ -118,8 +206,8 @@
         <Button
             android:id="@+id/btnBackspace"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="56dp"
-            android:layout_height="40dp"
+            android:layout_width="52dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:backgroundTint="#21262D"
             android:text="⌫"
@@ -128,8 +216,8 @@
         <Button
             android:id="@+id/btnEnter"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="64dp"
-            android:layout_height="40dp"
+            android:layout_width="58dp"
+            android:layout_height="38dp"
             android:backgroundTint="#10B981"
             android:text="↵"
             android:textColor="#0D1117"

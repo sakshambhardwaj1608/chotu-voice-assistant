@@ -1,1 +1,3 @@
 -keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keep class com.chotu.agent.** { *; }

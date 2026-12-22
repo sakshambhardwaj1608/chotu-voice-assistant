@@ -1,18 +1,28 @@
 package com.chotu.agent.agent
 
-import java.util.Calendar
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 sealed class AgentAction {
     data class SendWhatsApp(val contactName: String, val message: String) : AgentAction()
+    data class SendSms(val contactName: String, val message: String) : AgentAction()
     data class OpenApp(val appQuery: String) : AgentAction()
     data class WebSearch(val query: String) : AgentAction()
+    data class YouTubeSearch(val query: String) : AgentAction()
+    data class MapsNavigate(val destination: String) : AgentAction()
     data class OpenUrl(val url: String) : AgentAction()
     data class MakeCall(val contactName: String) : AgentAction()
     data class SetAlarm(val hour: Int, val minute: Int, val label: String = "Chotu Alarm") : AgentAction()
     data class SetTimer(val seconds: Int, val label: String = "Chotu Timer") : AgentAction()
     data class ToggleFlashlight(val enable: Boolean) : AgentAction()
+    data class AdjustVolume(val direction: String) : AgentAction() // up, down, mute
+    data class MediaControl(val command: String) : AgentAction() // pause, play, next, prev
+    data class OpenCamera(val selfie: Boolean = false) : AgentAction()
+    data class SaveNote(val text: String) : AgentAction()
+    object OpenNotes : AgentAction()
+    object CheckBattery : AgentAction()
+    data class ScreenAction(val type: String) : AgentAction() // back, home, recents, screenshot, read
     data class OpenSettings(val section: String) : AgentAction()
     data class SpeakReply(val replyText: String, val isHindi: Boolean = false) : AgentAction()
 }
@@ -24,8 +34,8 @@ data class AgentResult(
 )
 
 /**
- * Lightweight, zero-latency bilingual (English + Hindi + Hinglish) Agent Brain.
- * Understands natural voice commands and translates them into executable Android intents & actions.
+ * Lightweight, zero-latency bilingual (English + Hindi + Hinglish) AI Agent Brain.
+ * Supports WhatsApp, SMS, YouTube, Maps, Volume, Media, Camera, Notes, Battery, Screen Control & Math.
  */
 object ChotuAgentBrain {
 
@@ -43,43 +53,95 @@ object ChotuAgentBrain {
         val lower = text.lowercase(Locale.ROOT)
         val hasDevanagari = devanagariRegex.containsMatchIn(text)
 
-        // 1. WhatsApp Message patterns (English + Hinglish + Hindi)
+        // 1. WhatsApp Message
         parseWhatsApp(text, lower)?.let { (contact, msg) ->
-            val reply = if (hasDevanagari) {
-                "$contact को WhatsApp पर मैसेज भेज रहा हूँ।"
-            } else {
-                "Sending WhatsApp message to $contact."
-            }
-            return AgentResult(
-                action = AgentAction.SendWhatsApp(contact, msg),
-                replyText = reply,
-                replyIsHindi = hasDevanagari
-            )
+            val reply = if (hasDevanagari) "$contact को WhatsApp पर मैसेज भेज रहा हूँ।" else "Sending WhatsApp message to $contact."
+            return AgentResult(AgentAction.SendWhatsApp(contact, msg), reply, replyIsHindi = hasDevanagari)
         }
 
-        // 2. Phone Call patterns
+        // 2. SMS Message
+        parseSms(text, lower)?.let { (contact, msg) ->
+            return AgentResult(AgentAction.SendSms(contact, msg), "Preparing SMS to $contact.")
+        }
+
+        // 3. Offline Notes
+        if (lower.contains("show notes") || lower.contains("open notes") || lower.contains("mere notes") || lower.contains("नोट्स दिखाओ")) {
+            return AgentResult(AgentAction.OpenNotes, "Opening your offline notes.")
+        }
+        parseNote(text)?.let { noteContent ->
+            return AgentResult(AgentAction.SaveNote(noteContent), "Saved note: $noteContent")
+        }
+
+        // 4. YouTube Search / Play
+        parseYouTube(text, lower)?.let { query ->
+            return AgentResult(AgentAction.YouTubeSearch(query), "Playing $query on YouTube.")
+        }
+
+        // 5. Google Maps / Navigation
+        parseMaps(text, lower)?.let { dest ->
+            return AgentResult(AgentAction.MapsNavigate(dest), "Opening navigation to $dest in Maps.")
+        }
+
+        // 6. Phone Call
         parseCall(text, lower)?.let { contact ->
-            val reply = if (hasDevanagari) {
-                "$contact को कॉल लगा रहा हूँ।"
-            } else {
-                "Calling $contact."
-            }
-            return AgentResult(
-                action = AgentAction.MakeCall(contact),
-                replyText = reply,
-                replyIsHindi = hasDevanagari
-            )
+            val reply = if (hasDevanagari) "$contact को कॉल लगा रहा हूँ।" else "Calling $contact."
+            return AgentResult(AgentAction.MakeCall(contact), reply, replyIsHindi = hasDevanagari)
         }
 
-        // 3. Flashlight / Torch
+        // 7. Volume & Media Control
+        if (lower.contains("volume") || lower.contains("awaz") || lower.contains("आवाज़") || lower.contains("mute") || lower.contains("म्यूट")) {
+            return when {
+                lower.contains("mute") || lower.contains("silent") || lower.contains("म्यूट") ->
+                    AgentResult(AgentAction.AdjustVolume("mute"), "Muting media volume.")
+                lower.contains("up") || lower.contains("badha") || lower.contains("tez") || lower.contains("increase") || lower.contains("बढ़ा") ->
+                    AgentResult(AgentAction.AdjustVolume("up"), "Increasing volume.")
+                else ->
+                    AgentResult(AgentAction.AdjustVolume("down"), "Lowering volume.")
+            }
+        }
+        if (lower.contains("pause music") || lower.contains("stop music") || lower.contains("gaana roko")) {
+            return AgentResult(AgentAction.MediaControl("pause"), "Pausing media.")
+        }
+        if (lower.contains("play music") || lower.contains("resume music")) {
+            return AgentResult(AgentAction.MediaControl("play"), "Resuming media.")
+        }
+        if (lower.contains("next song") || lower.contains("agla gaana")) {
+            return AgentResult(AgentAction.MediaControl("next"), "Skipping to next track.")
+        }
+
+        // 8. Flashlight / Torch
         if (lower.contains("flashlight") || lower.contains("torch") || lower.contains("टॉर्च") || lower.contains("फ्लैशलाइट")) {
             val turnOff = lower.contains("off") || lower.contains("band") || lower.contains("बंद") || lower.contains("stop")
             val enable = !turnOff
-            val reply = if (enable) "Turning flashlight on." else "Turning flashlight off."
-            return AgentResult(AgentAction.ToggleFlashlight(enable), reply)
+            return AgentResult(AgentAction.ToggleFlashlight(enable), if (enable) "Turning flashlight on." else "Turning flashlight off.")
         }
 
-        // 4. Web URL / Browse / Search
+        // 9. Camera / Selfie
+        if (lower.contains("selfie") || lower.contains("take photo") || lower.contains("photo khicho") || lower.contains("camera kholo") || lower.contains("open camera")) {
+            val selfie = lower.contains("selfie")
+            return AgentResult(AgentAction.OpenCamera(selfie), if (selfie) "Opening selfie camera." else "Opening camera.")
+        }
+
+        // 10. Screen & Navigation Actions
+        if (lower == "go back" || lower == "back jao" || lower == "पीछे जाओ") {
+            return AgentResult(AgentAction.ScreenAction("back"), "Going back.")
+        }
+        if (lower == "go home" || lower == "home jao" || lower == "होम जाओ") {
+            return AgentResult(AgentAction.ScreenAction("home"), "Going to home screen.")
+        }
+        if (lower.contains("screenshot") || lower.contains("स्क्रीनशॉट")) {
+            return AgentResult(AgentAction.ScreenAction("screenshot"), "Taking screenshot.")
+        }
+        if (lower.contains("read screen") || lower.contains("screen padho") || lower.contains("स्क्रीन पढ़ो")) {
+            return AgentResult(AgentAction.ScreenAction("read"), "Reading screen.")
+        }
+
+        // 11. Battery check
+        if (lower.contains("battery") || lower.contains("बैटरी")) {
+            return AgentResult(AgentAction.CheckBattery, "Checking battery level.")
+        }
+
+        // 12. Web URL / Browse / Search
         parseUrlOrSearch(text, lower)?.let { action ->
             val reply = when (action) {
                 is AgentAction.OpenUrl -> "Opening ${action.url}"
@@ -89,72 +151,62 @@ object ChotuAgentBrain {
             return AgentResult(action, reply, replyIsHindi = hasDevanagari && action is AgentAction.WebSearch)
         }
 
-        // 5. Alarm & Timer
+        // 13. Alarm & Timer
         parseTimer(lower)?.let { seconds ->
             val mins = seconds / 60
             val reply = if (mins > 0) "Setting a timer for $mins minutes." else "Setting a timer for $seconds seconds."
             return AgentResult(AgentAction.SetTimer(seconds), reply)
         }
         parseAlarm(lower)?.let { (h, m) ->
-            val reply = String.format(Locale.US, "Setting an alarm for %02d:%02d.", h, m)
-            return AgentResult(AgentAction.SetAlarm(h, m), reply)
+            return AgentResult(AgentAction.SetAlarm(h, m), String.format(Locale.US, "Setting an alarm for %02d:%02d.", h, m))
         }
 
-        // 6. System Settings shortcuts
+        // 14. System Settings
         if (lower.contains("wifi") || lower.contains("wi-fi") || lower.contains("वाईफाई")) {
             return AgentResult(AgentAction.OpenSettings("wifi"), "Opening Wi-Fi settings.")
         }
         if (lower.contains("bluetooth") || lower.contains("ब्लूटूथ")) {
             return AgentResult(AgentAction.OpenSettings("bluetooth"), "Opening Bluetooth settings.")
         }
+        if (lower.contains("hotspot") || lower.contains("network settings")) {
+            return AgentResult(AgentAction.OpenSettings("wireless"), "Opening network settings.")
+        }
 
-        // 7. Open App
+        // 15. Open App
         parseOpenApp(text, lower)?.let { appName ->
             val reply = if (hasDevanagari) "$appName खोल रहा हूँ।" else "Opening $appName."
             return AgentResult(AgentAction.OpenApp(appName), reply, replyIsHindi = hasDevanagari)
         }
 
-        // 8. Quick Math / Time / Date / Assistant Conversation
+        // 16. Math & Percentage
         evalQuickMath(lower)?.let { answer ->
-            val reply = "The answer is $answer."
-            return AgentResult(AgentAction.SpeakReply(reply), reply)
+            return AgentResult(AgentAction.SpeakReply("The answer is $answer."), "The answer is $answer.")
         }
 
+        // 17. Time / Date / Conversation
         if (lower.contains("time") || lower.contains("samay") || lower.contains("baje") || lower.contains("टाइम") || lower.contains("समय")) {
-            val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
-            val now = fmt.format(Calendar.getInstance().time)
-            val reply = "It is $now."
-            return AgentResult(AgentAction.SpeakReply(reply), reply)
+            val now = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Calendar.getInstance().time)
+            return AgentResult(AgentAction.SpeakReply("It is $now."), "It is $now.")
         }
-
         if (lower.contains("date") || lower.contains("tarikh") || lower.contains("तारीख") || lower.contains("today")) {
-            val fmt = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
-            val today = fmt.format(Calendar.getInstance().time)
-            val reply = "Today is $today."
-            return AgentResult(AgentAction.SpeakReply(reply), reply)
+            val today = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().time)
+            return AgentResult(AgentAction.SpeakReply("Today is $today."), "Today is $today.")
         }
-
         if (lower.contains("who are you") || lower.contains("tum kaun") || lower.contains("तुम कौन") || lower.contains("naam kya")) {
-            val reply = "I am Chotu, your fast offline Android AI assistant powered by Chotu TTS."
+            val reply = "I am Chotu, your fast offline Android AI agent powered by Chotu TTS."
             return AgentResult(AgentAction.SpeakReply(reply), reply)
         }
-
         if (lower.contains("hello") || lower.contains("hi ") || lower == "hi" || lower.contains("namaste") || lower.contains("नमस्ते")) {
-            val reply = "Hello! I am Chotu. Ask me to open apps, send a WhatsApp message, or search the web."
+            val reply = "Hello! I am Chotu. Ask me to message on WhatsApp, open apps, play YouTube, navigate Maps, take notes, or browse."
             return AgentResult(AgentAction.SpeakReply(reply), reply)
         }
 
-        // Default conversational response (or fallback)
         val fallback = if (hasDevanagari) {
-            "मैंने सुना: $text। अगर आप कोई ऐप खोलना, व्हाट्सएप भेजना या सर्च करना चाहते हैं तो साफ़ बोलें।"
+            "मैंने सुना: $text। आप बोल सकते हैं: व्हाट्सएप भेजो, यूट्यूब चलाओ, नोट लिखो, या मैप्स खोलो।"
         } else {
-            "I heard: $text. Say open an app, send WhatsApp to someone, or search the web."
+            "I heard: $text. Try saying: message on WhatsApp, play on YouTube, save a note, or search Google."
         }
-        return AgentResult(
-            action = AgentAction.SpeakReply(fallback, isHindi = hasDevanagari),
-            replyText = fallback,
-            replyIsHindi = hasDevanagari
-        )
+        return AgentResult(AgentAction.SpeakReply(fallback, isHindi = hasDevanagari), fallback, replyIsHindi = hasDevanagari)
     }
 
     private fun parseWhatsApp(text: String, lower: String): Pair<String, String>? {
@@ -162,9 +214,9 @@ object ChotuAgentBrain {
         val mentionsSendMsg = lower.contains("message") || lower.contains("msg") || lower.contains("bhej") || lower.contains("send") || lower.contains("मैसेज") || lower.contains("भेज")
 
         if (!mentionsWhatsApp && !mentionsSendMsg) return null
+        if (lower.contains("sms")) return null
         if (!mentionsWhatsApp && !(lower.contains("bhej") || lower.contains("भेज") || lower.contains("message to"))) return null
 
-        // Pattern 1: Hinglish/Hindi "<name> ko/pe [whatsapp pe] [ek] message bhej [ki] <msg>"
         val hiRegex = Regex(
             """([a-zA-Z0-9\u0900-\u097F_ ]+?)\s+(?:ko|pe|par|को|पे|पर)\s+(?:(?:whatsapp|what's app|व्हाट्सएप|वॉट्सएप)\s+(?:pe|par|पे|पर)\s+)?(?:ek\s+|एक\s+)?(?:message|msg|मैसेज)\s+(?:bhej|bhejo|bhejna|send\s+kar|send\s+karo|कर|भेज|भेजो)\s*(?:ki|that|saying|कि|:)?\s*(.+)""",
             RegexOption.IGNORE_CASE
@@ -175,7 +227,6 @@ object ChotuAgentBrain {
             if (name.isNotEmpty() && msg.isNotEmpty()) return name to msg
         }
 
-        // Pattern 2: "whatsapp pe <name> ko message bhej <msg>"
         val waFirstRegex = Regex(
             """(?:whatsapp|व्हाट्सएप)\s+(?:pe|par|पे|पर)?\s*([a-zA-Z0-9\u0900-\u097F_ ]+?)\s+(?:ko|pe|को|पे)\s+(?:ek\s+|एक\s+)?(?:message|msg|मैसेज)\s+(?:bhej|bhejo|send|भेज|भेजो)\s*(?:ki|कि)?\s*(.+)""",
             RegexOption.IGNORE_CASE
@@ -186,7 +237,6 @@ object ChotuAgentBrain {
             if (name.isNotEmpty() && msg.isNotEmpty()) return name to msg
         }
 
-        // Pattern 3: English "send [a] [whatsapp] message to <name> [saying|that|ki|likho] <msg>"
         val enRegex = Regex(
             """(?:send\s+(?:a\s+)?(?:whatsapp\s+)?(?:message|msg)\s+to|whatsapp\s+(?:message\s+)?to|message\s+to)\s+([a-zA-Z0-9\u0900-\u097F_ ]+?)\s+(?:saying|that|on\s+whatsapp\s+saying|on\s+whatsapp\s+that|ki|likho|:)\s+(.+)""",
             RegexOption.IGNORE_CASE
@@ -197,7 +247,6 @@ object ChotuAgentBrain {
             if (name.isNotEmpty() && msg.isNotEmpty()) return name to msg
         }
 
-        // Pattern 4: Short "send whatsapp to <name> <msg>" or "whatsapp <name> <msg>"
         val shortRegex = Regex(
             """(?:send\s+whatsapp\s+to|whatsapp\s+to|message)\s+(\S+)\s+(.+)""",
             RegexOption.IGNORE_CASE
@@ -208,6 +257,48 @@ object ChotuAgentBrain {
             if (name.isNotEmpty() && msg.isNotEmpty()) return name to msg
         }
 
+        return null
+    }
+
+    private fun parseSms(text: String, lower: String): Pair<String, String>? {
+        if (!lower.contains("sms")) return null
+        val m1 = Regex("""(.+?)\s+(?:ko|pe)\s+sms\s+(?:bhej|bhejo|karo)\s+(?:ki\s+)?(.+)""", RegexOption.IGNORE_CASE).find(text)
+        if (m1 != null) return cleanEntity(m1.groupValues[1]) to m1.groupValues[2].trim()
+        val m2 = Regex("""send\s+sms\s+to\s+(.+?)\s+(?:saying|that|:)?\s*(.+)""", RegexOption.IGNORE_CASE).find(text)
+        if (m2 != null) return cleanEntity(m2.groupValues[1]) to m2.groupValues[2].trim()
+        return null
+    }
+
+    private fun parseNote(text: String): String? {
+        val patterns = listOf(
+            Regex("""^(?:save\s+(?:a\s+)?note|take\s+(?:a\s+)?note|note\s+(?:likho|likh|karo)|नोट\s+लिखो)\s*(?:ki|that|:)?\s*(.+)$""", RegexOption.IGNORE_CASE)
+        )
+        for (p in patterns) {
+            p.find(text)?.let { m ->
+                val content = m.groupValues[1].trim()
+                if (content.isNotEmpty()) return content
+            }
+        }
+        return null
+    }
+
+    private fun parseYouTube(text: String, lower: String): String? {
+        if (!lower.contains("youtube") && !lower.contains("यूट्यूब")) return null
+        if (lower == "open youtube" || lower == "youtube kholo" || lower == "youtube") return null
+        val p1 = Regex("""(?:youtube|यूट्यूब)\s+(?:pe|par|mein|on|पे|पर|में)\s+(.+?)\s+(?:chalao|play|search|dekho|चलाओ|सर्च)""", RegexOption.IGNORE_CASE).find(text)
+        if (p1 != null) return p1.groupValues[1].trim()
+        val p2 = Regex("""(?:play|search)\s+(.+?)\s+on\s+youtube""", RegexOption.IGNORE_CASE).find(text)
+        if (p2 != null) return p2.groupValues[1].trim()
+        return null
+    }
+
+    private fun parseMaps(text: String, lower: String): String? {
+        if (!lower.contains("map") && !lower.contains("navigate") && !lower.contains("raasta") && !lower.contains("रास्ता")) return null
+        val p1 = Regex("""(?:navigate\s+to|directions\s+to|maps\s+pe|map\s+pe)\s+(.+?)(?:\s+dikhao|\s+chalo)?$""", RegexOption.IGNORE_CASE).find(text)
+        if (p1 != null) {
+            val dest = p1.groupValues[1].replace(Regex("""\b(dikhao|open|kholo)\b""", RegexOption.IGNORE_CASE), "").trim()
+            if (dest.isNotEmpty()) return dest
+        }
         return null
     }
 
@@ -222,7 +313,6 @@ object ChotuAgentBrain {
     }
 
     private fun parseUrlOrSearch(text: String, lower: String): AgentAction? {
-        // Explicit domain e.g. "browse wikipedia.org" or "open youtube.com"
         val urlRegex = Regex("""(?:browse|open|go to|खोलो)\s+([a-zA-Z0-9.-]+\.(?:com|org|in|net|io|ai|dev|edu|gov)\S*)""", RegexOption.IGNORE_CASE)
         urlRegex.find(text)?.let { m ->
             val raw = m.groupValues[1].trim()
@@ -282,6 +372,26 @@ object ChotuAgentBrain {
     }
 
     private fun evalQuickMath(lower: String): String? {
+        // Percentage: "1200 ka 18 percent" or "18 percent of 1200"
+        val pctHi = Regex("""(\d+(?:\.\d+)?)\s+(?:ka|का)\s+(\d+(?:\.\d+)?)\s*(?:%|percent|प्रतिशत)""").find(lower)
+        if (pctHi != null) {
+            val base = pctHi.groupValues[1].toDoubleOrNull()
+            val pct = pctHi.groupValues[2].toDoubleOrNull()
+            if (base != null && pct != null) {
+                val res = (base * pct) / 100.0
+                return if (res == res.toLong().toDouble()) res.toLong().toString() else String.format(Locale.US, "%.2f", res)
+            }
+        }
+        val pctEn = Regex("""(\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(\d+(?:\.\d+)?)""").find(lower)
+        if (pctEn != null) {
+            val pct = pctEn.groupValues[1].toDoubleOrNull()
+            val base = pctEn.groupValues[2].toDoubleOrNull()
+            if (base != null && pct != null) {
+                val res = (base * pct) / 100.0
+                return if (res == res.toLong().toDouble()) res.toLong().toString() else String.format(Locale.US, "%.2f", res)
+            }
+        }
+
         val cleaned = lower
             .replace("into", "*")
             .replace("times", "*")
