@@ -14,62 +14,39 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
-import com.chotu.agent.agent.AgentExecutor
-import com.chotu.agent.data.PrefsManager
 import com.chotu.agent.llm.ModelDownloadService
 import com.chotu.agent.stt.VoskModelManager
-import kotlinx.coroutines.launch
 
 class ModelManagerActivity : AppCompatActivity() {
 
-    private lateinit var btnQwen: Button
-    private lateinit var pbQwen: ProgressBar
     private lateinit var btnHindi: Button
     private lateinit var pbHindi: ProgressBar
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val key = intent.getStringExtra(ModelDownloadService.EXTRA_MODEL_KEY) ?: return
+            if (key != ModelDownloadService.KEY_HINDI_STT) return
+
             val progress = intent.getIntExtra(ModelDownloadService.EXTRA_PROGRESS, 0)
             val status = intent.getStringExtra(ModelDownloadService.EXTRA_STATUS).orEmpty()
             val done = intent.getBooleanExtra(ModelDownloadService.EXTRA_DONE, false)
             val err = intent.getStringExtra(ModelDownloadService.EXTRA_ERROR)
 
-            if (key == ModelDownloadService.KEY_QWEN) {
-                if (err != null) {
-                    pbQwen.visibility = View.GONE
-                    btnQwen.isEnabled = true
-                    btnQwen.text = "Retry Qwen3-0.6B"
-                    Toast.makeText(this@ModelManagerActivity, status, Toast.LENGTH_LONG).show()
-                } else if (done) {
-                    pbQwen.visibility = View.GONE
-                    btnQwen.isEnabled = true
-                    btnQwen.text = status
-                } else {
-                    pbQwen.visibility = View.VISIBLE
-                    pbQwen.progress = progress
-                    btnQwen.isEnabled = false
-                    btnQwen.text = status
-                }
-            } else if (key == ModelDownloadService.KEY_HINDI_STT) {
-                if (err != null) {
-                    pbHindi.visibility = View.GONE
-                    btnHindi.isEnabled = true
-                    btnHindi.text = "Retry Hindi STT"
-                    Toast.makeText(this@ModelManagerActivity, status, Toast.LENGTH_LONG).show()
-                } else if (done) {
-                    pbHindi.visibility = View.GONE
-                    btnHindi.isEnabled = false
-                    btnHindi.text = status
-                } else {
-                    pbHindi.visibility = View.VISIBLE
-                    pbHindi.progress = progress
-                    btnHindi.isEnabled = false
-                    btnHindi.text = status
-                }
+            if (err != null) {
+                pbHindi.visibility = View.GONE
+                btnHindi.isEnabled = true
+                btnHindi.text = "Retry Hindi STT"
+                Toast.makeText(this@ModelManagerActivity, status, Toast.LENGTH_LONG).show()
+            } else if (done) {
+                pbHindi.visibility = View.GONE
+                btnHindi.isEnabled = false
+                btnHindi.text = status
+            } else {
+                pbHindi.visibility = View.VISIBLE
+                pbHindi.progress = progress
+                btnHindi.isEnabled = false
+                btnHindi.text = status
             }
         }
     }
@@ -86,35 +63,9 @@ class ModelManagerActivity : AppCompatActivity() {
         val availGb = memInfo.availMem / (1024.0 * 1024.0 * 1024.0)
         tvRam.text = String.format("Device RAM: %.1f GB total (%.1f GB free)", totalGb, availGb)
 
-        btnQwen = findViewById(R.id.btnDownloadQwen)
-        pbQwen = findViewById(R.id.pbQwen)
         btnHindi = findViewById(R.id.btnDownloadWhisper)
         pbHindi = findViewById(R.id.pbWhisper)
-
-        syncButtonStates()
-
-        btnQwen.setOnClickListener {
-            val app = application as ChotuApplication
-            if (app.liteRtEngine.isInitialized()) {
-                Toast.makeText(this, "Qwen3-0.6B is already downloaded and loaded ✓", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (app.liteRtEngine.isModelDownloaded()) {
-                btnQwen.isEnabled = false
-                btnQwen.text = "Loading Qwen3-0.6B into memory..."
-                lifecycleScope.launch {
-                    val res = app.liteRtEngine.initialize(AgentExecutor(this@ModelManagerActivity), PrefsManager(this@ModelManagerActivity).whatsappAutoSend)
-                    btnQwen.isEnabled = true
-                    btnQwen.text = if (res.isSuccess) "Qwen3-0.6B Downloaded & Loaded ✓" else "Load failed — tap to retry"
-                }
-                return@setOnClickListener
-            }
-            // Start background download service so it continues even if user closes UI!
-            ModelDownloadService.startDownload(this, ModelDownloadService.KEY_QWEN)
-            pbQwen.visibility = View.VISIBLE
-            btnQwen.isEnabled = false
-            btnQwen.text = "Downloading in background..."
-        }
+        syncState()
 
         btnHindi.setOnClickListener {
             if (VoskModelManager.isHindiDownloaded(this)) {
@@ -136,27 +87,7 @@ class ModelManagerActivity : AppCompatActivity() {
         }
     }
 
-    private fun syncButtonStates() {
-        val app = application as ChotuApplication
-        when {
-            ModelDownloadService.activeDownloadKey == ModelDownloadService.KEY_QWEN -> {
-                pbQwen.visibility = View.VISIBLE
-                pbQwen.progress = ModelDownloadService.lastProgress
-                btnQwen.isEnabled = false
-                btnQwen.text = ModelDownloadService.lastStatus.ifEmpty { "Downloading in background..." }
-            }
-            app.liteRtEngine.isInitialized() -> {
-                pbQwen.visibility = View.GONE
-                btnQwen.isEnabled = true
-                btnQwen.text = "Qwen3-0.6B Downloaded & Loaded ✓"
-            }
-            app.liteRtEngine.isModelDownloaded() -> {
-                pbQwen.visibility = View.GONE
-                btnQwen.isEnabled = true
-                btnQwen.text = "Downloaded ✓ (Tap to Load)"
-            }
-        }
-
+    private fun syncState() {
         if (ModelDownloadService.activeDownloadKey == ModelDownloadService.KEY_HINDI_STT) {
             pbHindi.visibility = View.VISIBLE
             pbHindi.progress = ModelDownloadService.lastProgress
@@ -177,7 +108,7 @@ class ModelManagerActivity : AppCompatActivity() {
         } else {
             registerReceiver(receiver, filter)
         }
-        syncButtonStates()
+        syncState()
     }
 
     override fun onStop() {

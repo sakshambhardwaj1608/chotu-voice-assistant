@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="AI Edge Model Hub"
+            android:text="Nova Lightweight AI Models"
             android:textColor="#F8FAFC"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -27,7 +27,6 @@
             android:textColor="#38BDF8"
             android:textSize="13sp" />
 
-        <!-- Built-in Chotu TTS + Vosk EN-IN -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,7 +38,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Bundled Core Engines ✓"
+                android:text="Bundled Ultra-Light Engines ✓"
                 android:textColor="#10B981"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -47,57 +46,13 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="• Chotu-TTS v0.3 (0.97 MB ONNX) — Active\n• Vosk Indian English Wake &amp; Offline STT (37 MB) — Active"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="4dp"
+                android:text="• Chotu-TTS v0.3 (0.97 MB INT8 ONNX) — Active\n• Nova Agentic Brain (WhatsApp, Email, Call, Flash, Scheduler) — Active (&lt; 2ms)\n• Vosk Indian English Offline STT (37 MB) — Active"
                 android:textColor="#CBD5E1"
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Google AI Edge LiteRT-LM Qwen3-0.6B -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card_glass"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Qwen3-0.6B (Google LiteRT-LM)"
-                android:textColor="#A78BFA"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="~328 MB • Powers offline AI Chat, Tool Calling &amp; Prompt Lab (Same runtime as Google AI Edge Gallery)"
-                android:textColor="#94A3B8"
-                android:textSize="12sp" />
-
-            <ProgressBar
-                android:id="@+id/pbQwen"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:visibility="gone" />
-
-            <Button
-                android:id="@+id/btnDownloadQwen"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="#7C3AED"
-                android:text="Download Qwen3-0.6B (.litertlm)"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Optional Vosk Hindi Offline STT -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -118,7 +73,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="~44 MB • Enables 100% offline Hindi voice typing without internet"
+                android:text="~44 MB • Optional 100% offline Hindi voice typing (downloads in background)"
                 android:textColor="#94A3B8"
                 android:textSize="12sp" />
 

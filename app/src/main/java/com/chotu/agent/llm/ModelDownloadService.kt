@@ -10,10 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import com.chotu.agent.ChotuApplication
 import com.chotu.agent.R
-import com.chotu.agent.agent.AgentExecutor
-import com.chotu.agent.data.PrefsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,9 +21,7 @@ import java.net.URL
 import java.util.zip.ZipInputStream
 
 /**
- * Background Foreground Service for downloading AI models (Qwen3-0.6B or Hindi Vosk).
- * Continues downloading even when the user leaves the screen or minimizes the app,
- * and automatically loads the Edge LLM as soon as download completes.
+ * Lightweight background downloader for optional Offline Hindi Vosk STT (~44 MB).
  */
 class ModelDownloadService : Service() {
 
@@ -38,7 +33,6 @@ class ModelDownloadService : Service() {
         const val EXTRA_DONE = "done"
         const val EXTRA_ERROR = "error"
 
-        const val KEY_QWEN = "qwen3"
         const val KEY_HINDI_STT = "hindi_stt"
 
         @Volatile
@@ -82,13 +76,11 @@ class ModelDownloadService : Service() {
         activeDownloadKey = key
         lastProgress = 0
         lastStatus = "Starting download..."
-        startForegroundSafe("Downloading AI Model...", 0, true)
+        startForegroundSafe("Downloading Offline Hindi Voice...", 0, true)
 
         scope.launch {
             try {
-                if (key == KEY_QWEN) {
-                    downloadQwenAndAutoLoad()
-                } else if (key == KEY_HINDI_STT) {
+                if (key == KEY_HINDI_STT) {
                     downloadHindiVosk()
                 }
             } catch (t: Throwable) {
@@ -102,32 +94,6 @@ class ModelDownloadService : Service() {
             }
         }
         return START_NOT_STICKY
-    }
-
-    private suspend fun downloadQwenAndAutoLoad() {
-        val app = application as ChotuApplication
-        val dest = app.liteRtEngine.modelFile()
-        if (app.liteRtEngine.isModelDownloaded()) {
-            broadcastState(KEY_QWEN, 100, "Loading Qwen3-0.6B...", done = false, error = null)
-            val initRes = app.liteRtEngine.initialize(AgentExecutor(this), PrefsManager(this).whatsappAutoSend)
-            val msg = if (initRes.isSuccess) "Qwen3-0.6B Downloaded & Loaded ✓" else "Downloaded (load failed: ${initRes.exceptionOrNull()?.message})"
-            broadcastState(KEY_QWEN, 100, msg, done = true, error = null)
-            updateNotification(msg, 100, false)
-            return
-        }
-
-        streamToFile(LiteRtAgentEngine.QWEN3_URL, dest, KEY_QWEN, "Qwen3-0.6B")
-        broadcastState(KEY_QWEN, 100, "Auto-loading Qwen3-0.6B...", done = false, error = null)
-        updateNotification("Auto-loading Qwen3-0.6B...", 100, true)
-
-        val initRes = app.liteRtEngine.initialize(AgentExecutor(this), PrefsManager(this).whatsappAutoSend)
-        val finalMsg = if (initRes.isSuccess) {
-            "Qwen3-0.6B Ready & Loaded ✓"
-        } else {
-            "Qwen3-0.6B Downloaded (load error: ${initRes.exceptionOrNull()?.message})"
-        }
-        broadcastState(KEY_QWEN, 100, finalMsg, done = true, error = null)
-        updateNotification(finalMsg, 100, false)
     }
 
     private fun downloadHindiVosk() {

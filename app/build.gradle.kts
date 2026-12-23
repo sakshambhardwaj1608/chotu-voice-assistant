@@ -11,8 +11,8 @@ android {
         applicationId = "com.chotu.voiceai"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "4.1.0"
+        versionCode = 8
+        versionName = "5.0.0"
     }
 
     signingConfigs {
@@ -65,13 +65,12 @@ kotlin {
 }
 
 android {
-
     buildFeatures {
         viewBinding = true
     }
 
     androidResources {
-        noCompress += listOf("onnx", "bin", "tflite", "gguf", "litertlm")
+        noCompress += listOf("onnx", "bin", "tflite")
     }
 
     packaging {
@@ -93,7 +92,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     implementation("net.java.dev.jna:jna:5.14.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.47") {
         exclude(group = "net.java.dev.jna", module = "jna")

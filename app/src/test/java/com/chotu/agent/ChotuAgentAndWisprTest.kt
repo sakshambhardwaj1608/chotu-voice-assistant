@@ -94,6 +94,21 @@ class ChotuAgentAndWisprTest {
     }
 
     @Test
+    fun testEmailAndGmailActions() {
+        val sendHi = ChotuAgentBrain.process("Raj ko email bhej ki kal meeting hai")
+        assertTrue(sendHi.action is AgentAction.SendEmail)
+        val em = sendHi.action as AgentAction.SendEmail
+        assertEquals("Raj", em.recipient)
+        assertEquals("kal meeting hai", em.body)
+
+        val check = ChotuAgentBrain.process("Email check karo")
+        assertEquals(AgentAction.OpenEmail, check.action)
+
+        val gmail = ChotuAgentBrain.process("Open Gmail")
+        assertEquals(AgentAction.OpenEmail, gmail.action)
+    }
+
+    @Test
     fun testWisprFlowTextCleanup() {
         val raw = "uh hello manu comma can you umm send the report full stop new line how are you"
         val cleaned = WisprTextCleaner.clean(raw, smartCleanup = true)

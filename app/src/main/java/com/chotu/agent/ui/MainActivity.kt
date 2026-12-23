@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity() {
             ChatItem(
                 isUser = false,
                 badge = "NOVA AI",
-                text = "Hi! Tap the orb or say \"Hello Nova\".\nTry: \"Open WhatsApp\", \"Open flashlight\", \"Manu ko WhatsApp pe message bhej Hello\", or \"10 minute baad yaad dilana pani pina hai\".",
+                text = "Hi! Tap the orb or say \"Hello Nova\".\nTry:\n• \"Open WhatsApp\" / \"Open flashlight\"\n• \"Manu ko WhatsApp pe message bhej Hello\"\n• \"Raj ko email bhej kal meeting hai\" / \"Email check karo\"\n• \"Call Manu\" / \"10 minute baad yaad dilana pani pina hai\"",
                 speakable = true
             )
         )
@@ -252,14 +252,7 @@ class MainActivity : AppCompatActivity() {
 
         val plan = ChotuAgentBrain.processPlan(raw)
         val first = plan.first()
-        val isFallback = plan.size == 1 && first.action is AgentAction.SpeakReply &&
-            (first.replyText.startsWith("I heard:") || first.replyText.startsWith("मैंने सुना:"))
-
         val app = application as ChotuApplication
-        if (isFallback && app.liteRtEngine.isInitialized()) {
-            askEdgeLlm(raw)
-            return
-        }
 
         val summaries = ArrayList<String>()
         var lastSpoken = first.replyText
@@ -289,39 +282,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun askEdgeLlm(prompt: String) {
-        val app = application as ChotuApplication
-        chatAdapter.addItem(ChatItem(isUser = false, badge = "NOVA EDGE AI", text = "Thinking...", speakable = true))
-        scrollToBottom()
-
-        val sb = StringBuilder()
-        lifecycleScope.launch {
-            app.liteRtEngine.streamPrompt(prompt)
-                .catch { e ->
-                    chatAdapter.updateLastAiText("Edge AI error: ${e.message}")
-                }
-                .collect { chunk ->
-                    sb.append(chunk)
-                    chatAdapter.updateLastAiText(sb.toString())
-                    scrollToBottom()
-                }
-            val finalStr = sb.toString().trim()
-            if (finalStr.isNotEmpty() && prefs.autoSpeakReplies) {
-                app.ttsManager.speak(finalStr, prefs.selectedVoice, false)
-            }
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         updateStatusSubtitle()
     }
 
     private fun updateStatusSubtitle() {
-        val app = application as ChotuApplication
-        val llm = if (app.liteRtEngine.isInitialized()) "Edge LLM Active" else "Fast Agent"
         val wake = if (prefs.wakeWordEnabled) "Listening for 'Hello Nova'" else "Tap orb to speak"
-        tvNovaStatus.text = "$wake • $llm"
+        tvNovaStatus.text = "$wake • Ultra-Light Agent"
     }
 
     private fun scrollToBottom() {

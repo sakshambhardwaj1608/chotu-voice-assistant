@@ -27,6 +27,8 @@ class AgentExecutor(private val context: Context) {
         return when (action) {
             is AgentAction.SendWhatsApp -> executeWhatsApp(action.contactName, action.message, whatsappAutoSend)
             is AgentAction.SendSms -> executeSms(action.contactName, action.message)
+            is AgentAction.SendEmail -> executeSendEmail(action.recipient, action.subject, action.body)
+            is AgentAction.OpenEmail -> executeOpenEmail()
             is AgentAction.OpenApp -> executeOpenApp(action.appQuery)
             is AgentAction.WebSearch -> executeWebSearch(action.query)
             is AgentAction.YouTubeSearch -> executeYouTubeSearch(action.query)
@@ -120,6 +122,84 @@ class AgentExecutor(private val context: Context) {
             "Opened SMS to $contactName."
         } catch (e: Exception) {
             "Could not open SMS app: ${e.message}"
+        }
+    }
+
+    private fun executeSendEmail(recipient: String, subject: String, body: String): String {
+        val emailAddr = when {
+            recipient.contains("@") -> recipient
+            recipient.isNotBlank() -> lookupContactEmail(recipient).orEmpty()
+            else -> ""
+        }
+        return try {
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.parse("mailto:")
+                if (emailAddr.isNotEmpty()) putExtra(Intent.EXTRA_EMAIL, arrayOf(emailAddr))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            if (emailAddr.isNotEmpty()) "Email compose opened for $emailAddr."
+            else "Email compose opened."
+        } catch (e: Exception) {
+            "Could not open Email app: ${e.message}"
+        }
+    }
+
+    private fun executeOpenEmail(): String {
+        return try {
+            val gmail = context.packageManager.getLaunchIntentForPackage("com.google.android.gm")
+            if (gmail != null) {
+                gmail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(gmail)
+                "Opened Gmail."
+            } else {
+                val intent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_APP_EMAIL)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                "Opened Email inbox."
+            }
+        } catch (e: Exception) {
+            "Could not open Email app: ${e.message}"
+        }
+    }
+
+    private fun lookupContactEmail(nameQuery: String): String? {
+        return try {
+            val cr = context.contentResolver
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Email.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Email.ADDRESS
+            )
+            val cursor = cr.query(ContactsContract.CommonDataKinds.Email.CONTENT_URI, projection, null, null, null)
+                ?: return null
+            val target = nameQuery.lowercase(Locale.ROOT).trim()
+            var bestMatch: String? = null
+            var bestScore = 0
+            cursor.use { c ->
+                val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.DISPLAY_NAME)
+                val emailIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS)
+                while (c.moveToNext()) {
+                    val name = c.getString(nameIdx)?.lowercase(Locale.ROOT)?.trim() ?: continue
+                    val email = c.getString(emailIdx)?.trim() ?: continue
+                    val score = when {
+                        name == target -> 100
+                        name.startsWith(target) -> 80
+                        name.contains(target) -> 60
+                        else -> 0
+                    }
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestMatch = email
+                    }
+                }
+            }
+            bestMatch
+        } catch (_: Exception) {
+            null
         }
     }
 

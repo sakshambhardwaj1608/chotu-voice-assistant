@@ -7,6 +7,8 @@ import java.util.Locale
 sealed class AgentAction {
     data class SendWhatsApp(val contactName: String, val message: String) : AgentAction()
     data class SendSms(val contactName: String, val message: String) : AgentAction()
+    data class SendEmail(val recipient: String, val subject: String, val body: String) : AgentAction()
+    object OpenEmail : AgentAction()
     data class OpenApp(val appQuery: String) : AgentAction()
     data class WebSearch(val query: String) : AgentAction()
     data class YouTubeSearch(val query: String) : AgentAction()
@@ -143,6 +145,16 @@ object ChotuAgentBrain {
         // 3. SMS Message
         parseSms(text, lower)?.let { (contact, msg) ->
             return AgentResult(AgentAction.SendSms(contact, msg), "Preparing SMS to $contact.")
+        }
+
+        // 3b. Email / Gmail (Send or Check Inbox)
+        parseEmail(text, lower)?.let { action ->
+            val reply = when (action) {
+                is AgentAction.SendEmail -> "Opening email to ${action.recipient}."
+                is AgentAction.OpenEmail -> "Opening your email inbox."
+                else -> "Opening email."
+            }
+            return AgentResult(action, reply)
         }
 
         // 4. Offline Notes
@@ -396,6 +408,57 @@ object ChotuAgentBrain {
         val m2 = Regex("""send\s+sms\s+to\s+(.+?)\s+(?:saying|that|:)?\s*(.+)""", RegexOption.IGNORE_CASE).find(text)
         if (m2 != null) return cleanEntity(m2.groupValues[1]) to m2.groupValues[2].trim()
         return null
+    }
+
+    private fun parseEmail(text: String, lower: String): AgentAction? {
+        val mentionsMail = lower.contains("email") || lower.contains("e-mail") || lower.contains("gmail") ||
+            lower.contains("mail") || lower.contains("ईमेल") || lower.contains("मेल")
+        if (!mentionsMail) return null
+
+        // Check / Open inbox
+        if (lower.contains("check") || lower.contains("dekho") || lower.contains("dekh") ||
+            lower.contains("inbox") || lower.contains("kholo") || lower.contains("open") ||
+            lower.contains("dikhao") || lower.contains("देख") || lower.contains("खोल")
+        ) {
+            if (!lower.contains("bhej") && !lower.contains("send") && !lower.contains("write") && !lower.contains("likh")) {
+                return AgentAction.OpenEmail
+            }
+        }
+
+        // Direct email address anywhere in text: "send email to abc@gmail.com saying hello"
+        val emailAddrRegex = Regex("""([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})""")
+        val addrMatch = emailAddrRegex.find(text)
+        if (addrMatch != null) {
+            val addr = addrMatch.groupValues[1]
+            val body = text.substring(addrMatch.range.last + 1)
+                .replace(Regex("""^\s*(?:saying|that|ki|likho|:)\s*""", RegexOption.IGNORE_CASE), "")
+                .trim()
+            return AgentAction.SendEmail(addr, "Message from Nova AI", body.ifEmpty { "" })
+        }
+
+        // Hinglish: "<name> ko email/mail bhej [ki] <body>"
+        val hiMail = Regex(
+            """([a-zA-Z0-9\u0900-\u097F_ ]+?)\s+(?:ko|pe|को|पे)\s+(?:ek\s+|एक\s+)?(?:email|e-mail|gmail|mail|ईमेल|मेल)\s+(?:bhej|bhejo|karo|send\s+karo|भेज|भेजो)\s*(?:ki|that|saying|कि|:)?\s*(.+)""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (hiMail != null) {
+            return AgentAction.SendEmail(cleanEntity(hiMail.groupValues[1]), "Message from Nova AI", hiMail.groupValues[2].trim())
+        }
+
+        // English: "send [an] email to <name> [saying|that] <body>"
+        val enMail = Regex(
+            """(?:send|write)\s+(?:an?\s+)?(?:email|e-mail|gmail|mail)\s+to\s+([a-zA-Z0-9\u0900-\u097F_ ]+?)\s+(?:saying|that|about|:)\s+(.+)""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (enMail != null) {
+            return AgentAction.SendEmail(cleanEntity(enMail.groupValues[1]), "Message from Nova AI", enMail.groupValues[2].trim())
+        }
+
+        // Fallback: "send email" without body -> open compose
+        if (lower.contains("send") || lower.contains("bhej") || lower.contains("compose")) {
+            return AgentAction.SendEmail("", "Message from Nova AI", "")
+        }
+        return AgentAction.OpenEmail
     }
 
     private fun parseNote(text: String): String? {

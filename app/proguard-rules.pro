@@ -1,7 +1,5 @@
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
--keep class com.google.ai.edge.litertlm.** { *; }
--dontwarn com.google.ai.edge.litertlm.**
 -keep class org.vosk.** { *; }
 -dontwarn org.vosk.**
 -keep class com.sun.jna.** { *; }
