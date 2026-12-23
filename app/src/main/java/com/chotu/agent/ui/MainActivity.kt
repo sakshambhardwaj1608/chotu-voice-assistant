@@ -61,6 +61,18 @@ class MainActivity : AppCompatActivity() {
         updateStatusSubtitle()
     }
 
+    private val voiceDialogLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().trim()
+            if (spoken.isNotEmpty()) {
+                handleUserInput(spoken)
+            }
+        }
+        if (prefs.wakeWordEnabled) ChotuWakeService.resume(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -77,12 +89,9 @@ class MainActivity : AppCompatActivity() {
         etCommand = findViewById(R.id.etCommand)
 
         setupChat()
+        checkPreviousCrash()
         setupSpeech()
         setupControls()
-
-        lifecycleScope.launch {
-            VoskModelManager.getModel(this@MainActivity, prefs.speechLang)
-        }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -94,6 +103,22 @@ class MainActivity : AppCompatActivity() {
 
         if (intent?.action == Intent.ACTION_ASSIST) {
             btnMainOrb.postDelayed({ toggleMic() }, 250)
+        }
+    }
+
+    private fun checkPreviousCrash() {
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        if (crashFile.exists()) {
+            val trace = crashFile.readText().take(900)
+            crashFile.delete()
+            chatAdapter.addItem(
+                ChatItem(
+                    isUser = false,
+                    badge = "DIAGNOSTIC LOG",
+                    text = "Previous crash caught:\n$trace",
+                    speakable = false
+                )
+            )
         }
     }
 
@@ -141,6 +166,18 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     btnMainOrb.setBackgroundResource(R.drawable.bg_orb_glow)
                     stopOrbPulse()
+                }
+            },
+            onFallbackDialog = {
+                try {
+                    val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, prefs.speechLang)
+                        putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak to Nova AI")
+                    }
+                    voiceDialogLauncher.launch(intent)
+                } catch (_: Throwable) {
+                    tvLiveTranscript.text = "Voice input unavailable on this device. Tap ⌨ to type."
                 }
             }
         )

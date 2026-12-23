@@ -11,8 +11,8 @@ android {
         applicationId = "com.chotu.voiceai"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "4.0.0"
+        versionCode = 7
+        versionName = "4.1.0"
     }
 
     signingConfigs {

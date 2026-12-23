@@ -28,11 +28,20 @@ class ChotuApplication : Application() {
         ttsManager = HybridTtsManager(this)
         liteRtEngine = LiteRtAgentEngine(this)
 
-        // Automatically load downloaded Edge LLM in background on app launch
-        if (liteRtEngine.isModelDownloaded() && !liteRtEngine.isInitialized()) {
+        // Crash-loop guard: if previous Edge LLM auto-load crashed natively, skip auto-load
+        val guardFile = File(filesDir, ".llm_autoload_guard")
+        if (liteRtEngine.isModelDownloaded() && !liteRtEngine.isInitialized() && !guardFile.exists()) {
             appScope.launch {
-                val prefs = PrefsManager(this@ChotuApplication)
-                liteRtEngine.initialize(AgentExecutor(this@ChotuApplication), prefs.whatsappAutoSend)
+                try {
+                    guardFile.writeText("loading")
+                    val prefs = PrefsManager(this@ChotuApplication)
+                    val res = liteRtEngine.initialize(AgentExecutor(this@ChotuApplication), prefs.whatsappAutoSend)
+                    if (res.isSuccess) {
+                        guardFile.delete()
+                    }
+                } catch (t: Throwable) {
+                    Log.e("ChotuApplication", "LLM auto-load failed", t)
+                }
             }
         }
     }

@@ -15,16 +15,20 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener as VoskListener
 import org.vosk.android.SpeechService
+import java.util.concurrent.Executors
 
 /**
- * Crash-proof Dual Speech-to-Text Manager for Oppo/Realme/OnePlus/Vivo & all Android devices.
- * Wraps every native/JNI/Recognizer call in try/catch(Throwable) so Mic taps never crash.
+ * Thread-safe Dual Speech-to-Text Manager:
+ * - Uses a dedicated single-thread executor for all Vosk native JNI calls so C++ Recognizer
+ *   is never freed while RecognizerThread is still running (prevents SIGSEGV crashes).
+ * - Falls back cleanly between Google/System Speech, Offline Vosk, and Android Voice Dialog.
  */
 class OfflineSpeechManager(
     private val context: Context,
@@ -32,11 +36,13 @@ class OfflineSpeechManager(
     private val onFinal: (String) -> Unit,
     private val onRmsChanged: (Float) -> Unit,
     private val onError: (String) -> Unit,
-    private val onStateChanged: (Boolean) -> Unit
+    private val onStateChanged: (Boolean) -> Unit,
+    private val onFallbackDialog: (() -> Unit)? = null
 ) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val voskDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val voskScope = CoroutineScope(SupervisorJob() + voskDispatcher)
 
     private var voskService: SpeechService? = null
     private var voskRecognizer: Recognizer? = null
@@ -76,16 +82,20 @@ class OfflineSpeechManager(
 
     private fun startVoskOffline(languageTag: String) {
         mainHandler.post {
-            stopInternal()
+            stopSystemRecognizer()
             onPartial("Listening offline...")
         }
 
-        scope.launch {
+        voskScope.launch {
             try {
+                stopVoskInternalSync()
                 val model = VoskModelManager.getModel(context, languageTag)
                 if (model == null) {
                     withContext(Dispatchers.Main) {
-                        onError("Offline voice model failed to load.")
+                        isListening = false
+                        onStateChanged(false)
+                        if (onFallbackDialog != null) onFallbackDialog.invoke()
+                        else onError("Offline voice model failed to load.")
                     }
                     return@launch
                 }
@@ -122,10 +132,12 @@ class OfflineSpeechManager(
                             accumulatedText.append(t)
                             lastPartialText = ""
                             val full = accumulatedText.toString().trim()
-                            mainHandler.post {
-                                stopInternal()
-                                onStateChanged(false)
-                                onFinal(full)
+                            stopVoskAsync {
+                                mainHandler.post {
+                                    isListening = false
+                                    onStateChanged(false)
+                                    onFinal(full)
+                                }
                             }
                         }
                     }
@@ -139,33 +151,40 @@ class OfflineSpeechManager(
                             accumulatedText.append(lastPartialText)
                         }
                         val full = accumulatedText.toString().trim()
-                        mainHandler.post {
-                            stopInternal()
-                            onStateChanged(false)
-                            if (full.isNotEmpty()) onFinal(full)
-                            else onError("Could not hear speech. Speak clearly near mic.")
+                        stopVoskAsync {
+                            mainHandler.post {
+                                isListening = false
+                                onStateChanged(false)
+                                if (full.isNotEmpty()) onFinal(full)
+                                else onError("Could not hear speech. Speak clearly near mic.")
+                            }
                         }
                     }
 
                     override fun onError(e: Exception?) {
                         Log.e("OfflineSpeechManager", "Vosk error", e)
-                        mainHandler.post {
-                            stopInternal()
-                            onStateChanged(false)
-                            onError("Mic error: ${e?.message ?: "Unknown"}")
+                        stopVoskAsync {
+                            mainHandler.post {
+                                isListening = false
+                                onStateChanged(false)
+                                if (onFallbackDialog != null) onFallbackDialog.invoke()
+                                else onError("Mic error: ${e?.message ?: "Unknown"}")
+                            }
                         }
                     }
 
                     override fun onTimeout() {
-                        mainHandler.post { stopListening() }
+                        stopListening()
                     }
                 })
             } catch (t: Throwable) {
                 Log.e("OfflineSpeechManager", "Vosk init exception", t)
+                stopVoskInternalSync()
                 withContext(Dispatchers.Main) {
-                    stopInternal()
+                    isListening = false
                     onStateChanged(false)
-                    onError("Mic unavailable (${t.javaClass.simpleName}). Check Mic permission.")
+                    if (onFallbackDialog != null) onFallbackDialog.invoke()
+                    else onError("Mic unavailable (${t.javaClass.simpleName}).")
                 }
             }
         }
@@ -179,7 +198,7 @@ class OfflineSpeechManager(
                     else onError("System Speech unavailable on this phone.")
                     return@post
                 }
-                stopInternal()
+                stopSystemRecognizer()
                 val sr = SpeechRecognizer.createSpeechRecognizer(context)
                 systemRecognizer = sr
                 sr.setRecognitionListener(object : RecognitionListener {
@@ -249,7 +268,7 @@ class OfflineSpeechManager(
                 sr.startListening(intent)
             } catch (t: Throwable) {
                 Log.e("OfflineSpeechManager", "System SpeechRecognizer crash prevented", t)
-                stopInternal()
+                stopSystemRecognizer()
                 isListening = false
                 onStateChanged(false)
                 if (allowOfflineFallback) {
@@ -263,45 +282,59 @@ class OfflineSpeechManager(
 
     fun stopListening() {
         mainHandler.post {
-            val vs = voskService
-            if (vs != null) {
-                try {
-                    vs.stop()
-                } catch (_: Throwable) {
-                    stopInternal()
-                    onStateChanged(false)
+            stopSystemRecognizer()
+            if (voskService != null) {
+                stopVoskAsync {
+                    mainHandler.post {
+                        isListening = false
+                        onStateChanged(false)
+                    }
                 }
-                return@post
+            } else {
+                isListening = false
+                onStateChanged(false)
             }
-            try {
-                systemRecognizer?.stopListening()
-            } catch (_: Throwable) {}
-            isListening = false
-            onStateChanged(false)
         }
     }
 
     fun destroy() {
-        mainHandler.post { stopInternal() }
+        mainHandler.post { stopSystemRecognizer() }
+        voskScope.launch { stopVoskInternalSync() }
     }
 
-    private fun stopInternal() {
-        try {
-            voskService?.stop()
-            voskService?.shutdown()
-        } catch (_: Throwable) {}
-        voskService = null
-        try {
-            voskRecognizer?.close()
-        } catch (_: Throwable) {}
-        voskRecognizer = null
+    private fun stopVoskAsync(onDone: (() -> Unit)? = null) {
+        voskScope.launch {
+            stopVoskInternalSync()
+            onDone?.invoke()
+        }
+    }
 
+    private fun stopVoskInternalSync() {
+        val svc = voskService
+        voskService = null
+        if (svc != null) {
+            try {
+                svc.stop()
+            } catch (_: Throwable) {}
+            try {
+                svc.shutdown()
+            } catch (_: Throwable) {}
+        }
+        val rec = voskRecognizer
+        voskRecognizer = null
+        if (rec != null) {
+            try {
+                rec.close()
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun stopSystemRecognizer() {
         try {
             systemRecognizer?.cancel()
             systemRecognizer?.destroy()
         } catch (_: Throwable) {}
         systemRecognizer = null
-        isListening = false
     }
 
     private fun extractJsonField(jsonStr: String?, key: String): String {
